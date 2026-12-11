@@ -4,7 +4,7 @@ use std::fs::File;
 use std::io::Write;
 use std::path::PathBuf;
 
-pub const APP_REPO: &str = "RocketRepuAi/test";
+pub const APP_REPO: &str = "RocketRepuAi/ZapretOne";
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
