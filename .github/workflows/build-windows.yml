@@ -42,7 +42,7 @@ jobs:
           tagName: v__VERSION__
           releaseName: "ZapretOne v__VERSION__"
           releaseBody: "Установщик ZapretOne для Windows (NSIS `.exe` и `.msi`)."
-          releaseDraft: true
+          releaseDraft: false
           prerelease: false
 
       - name: Upload Windows installers as build artifacts

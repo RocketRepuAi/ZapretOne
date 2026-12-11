@@ -9,15 +9,18 @@ import {
 import {
   autoProbeStrategies,
   cancelProbe,
+  checkAppUpdate,
   checkZapretUpdate,
   clearLogs,
   connectAll,
   disconnectAll,
+  getAppVersion,
   getConfig,
   getEnvironmentStatus,
   getLogs,
   getStatus,
   isTauri,
+  onAppDownloadProgress,
   onDownloadProgress,
   onLogEntry,
   onProbeProgress,
@@ -83,6 +86,8 @@ export function App() {
     useState<ProbeProgressPayload | null>(null);
   const [probeResults, setProbeResults] = useState<ProbeResult[]>([]);
   const [downloadPct, setDownloadPct] = useState(0);
+  const [appDownloadPct, setAppDownloadPct] = useState(0);
+  const [appVersion, setAppVersion] = useState("1.0.1");
   const [showWizard, setShowWizard] = useState(false);
   const [hasUpdateBadge, setHasUpdateBadge] = useState(false);
 
@@ -105,17 +110,19 @@ export function App() {
     const unlisteners: Array<() => void> = [];
 
     (async () => {
-      const [e, c, s, initialLogs] = await Promise.all([
+      const [e, c, s, initialLogs, ver] = await Promise.all([
         getEnvironmentStatus(),
         getConfig(),
         getStatus(),
         getLogs(),
+        getAppVersion(),
       ]);
       if (!mounted) return;
       setEnv(e);
       setConfig(c);
       setStatus(s);
       setLogs(initialLogs);
+      setAppVersion(ver);
 
       if (!e.zapretInstalled || !e.cloudflareInstalled) {
         if (!c.onboardingCompleted) {
@@ -125,8 +132,17 @@ export function App() {
         connectAll(c.selectedStrategy).catch(() => {});
       }
 
-      if (c.autoCheckUpdates && e.zapretInstalled) {
-        checkZapretUpdate()
+      if (c.autoCheckUpdates) {
+        if (e.zapretInstalled) {
+          checkZapretUpdate()
+            .then((rel) => {
+              if (mounted && rel.updateAvailable) {
+                setHasUpdateBadge(true);
+              }
+            })
+            .catch(() => {});
+        }
+        checkAppUpdate()
           .then((rel) => {
             if (mounted && rel.updateAvailable) {
               setHasUpdateBadge(true);
@@ -156,6 +172,11 @@ export function App() {
       unlisteners.push(
         await onDownloadProgress((pct) => {
           if (mounted) setDownloadPct(pct);
+        })
+      );
+      unlisteners.push(
+        await onAppDownloadProgress((pct) => {
+          if (mounted) setAppDownloadPct(pct);
         })
       );
     })();
@@ -341,6 +362,7 @@ export function App() {
             status={status}
             env={env}
             config={config}
+            appVersion={appVersion}
             probeProgress={probeProgress}
             onConnect={() => handleConnect()}
             onDisconnect={handleDisconnect}
@@ -363,7 +385,9 @@ export function App() {
         ) : tab === "updates" ? (
           <UpdatesView
             env={env}
+            appVersion={appVersion}
             downloadPct={downloadPct}
+            appDownloadPct={appDownloadPct}
             onRefreshEnv={refreshEnv}
           />
         ) : tab === "settings" ? (

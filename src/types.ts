@@ -76,3 +76,11 @@ export interface ZapretReleaseInfo {
   updateAvailable: boolean;
   hasBackup: boolean;
 }
+
+export interface AppReleaseInfo {
+  currentVersion: string;
+  latestVersion: string;
+  installerUrl: string | null;
+  htmlUrl: string;
+  updateAvailable: boolean;
+}

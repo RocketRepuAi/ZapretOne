@@ -11,6 +11,7 @@ interface HomeViewProps {
   status: StatusSnapshot;
   env: EnvironmentStatus;
   config: AppConfig;
+  appVersion: string;
   probeProgress: ProbeProgressPayload | null;
   onConnect: () => void;
   onDisconnect: () => void;
@@ -24,6 +25,7 @@ export function HomeView({
   status,
   env,
   config,
+  appVersion,
   probeProgress,
   onConnect,
   onDisconnect,
@@ -182,7 +184,7 @@ export function HomeView({
 
       {/* Footer version line matching Cloudflare One Client */}
       <div className="text-[11px] text-zinc-500 pt-4">
-        ZapretOne 1.0.0 &nbsp;|&nbsp; Zapret {env.zapretVersion ?? "не установлен"}
+        ZapretOne {appVersion} &nbsp;|&nbsp; Zapret {env.zapretVersion ?? "не установлен"}
       </div>
     </div>
   );

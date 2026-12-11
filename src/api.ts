@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   AppConfig,
+  AppReleaseInfo,
   EnvironmentStatus,
   LogEntry,
   ProbeProgressPayload,
@@ -89,4 +90,20 @@ export function onProbeProgress(
 
 export function onDownloadProgress(cb: (pct: number) => void): Promise<UnlistenFn> {
   return listen<number>("download-progress", (e) => cb(e.payload));
+}
+
+export async function getAppVersion(): Promise<string> {
+  return invoke<string>("get_app_version");
+}
+
+export async function checkAppUpdate(): Promise<AppReleaseInfo> {
+  return invoke<AppReleaseInfo>("check_app_update");
+}
+
+export async function installAppUpdate(): Promise<void> {
+  return invoke("install_app_update");
+}
+
+export function onAppDownloadProgress(cb: (pct: number) => void): Promise<UnlistenFn> {
+  return listen<number>("app-download-progress", (e) => cb(e.payload));
 }

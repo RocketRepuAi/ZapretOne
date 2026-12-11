@@ -1,7 +1,9 @@
+mod app_updater;
 mod cloudflare;
 mod config;
 mod zapret;
 
+use app_updater::AppReleaseInfo;
 use chrono::Local;
 use cloudflare::WarpStatus;
 use config::{load_config, save_config, AppConfig};
@@ -771,6 +773,82 @@ async fn install_cloudflare(
 }
 
 #[tauri::command]
+async fn get_app_version() -> String {
+    app_updater::CURRENT_VERSION.to_string()
+}
+
+#[tauri::command]
+async fn check_app_update() -> Result<AppReleaseInfo, String> {
+    app_updater::fetch_latest_app_release().await
+}
+
+#[tauri::command]
+async fn install_app_update(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    push_log(&app, &state, "info", "Проверка последнего релиза ZapretOne...").await;
+    let release = app_updater::fetch_latest_app_release().await?;
+    let installer_url = release
+        .installer_url
+        .ok_or_else(|| "В релизе ZapretOne не найден установщик (.exe / .msi)".to_string())?;
+
+    push_log(
+        &app,
+        &state,
+        "info",
+        format!("Скачивание ZapretOne v{}...", release.latest_version),
+    )
+    .await;
+
+    let app_handle = app.clone();
+    let installer_path = app_updater::download_app_installer(&installer_url, move |pct| {
+        let _ = app_handle.emit("app-download-progress", pct);
+    })
+    .await?;
+
+    push_log(
+        &app,
+        &state,
+        "info",
+        "Остановка соединений и запуск установщика обновления...",
+    )
+    .await;
+
+    // Cleanly stop Cloudflare and Zapret before launching the installer
+    if cloudflare::is_cloudflare_installed() {
+        let _ = cloudflare::disconnect();
+        tokio::time::sleep(Duration::from_millis(400)).await;
+    }
+    stop_zapret_internal(&state).await;
+
+    #[cfg(target_os = "windows")]
+    {
+        let ext = installer_path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_lowercase();
+        let spawn_res = if ext == "msi" {
+            std::process::Command::new("msiexec")
+                .args(["/i", &installer_path.to_string_lossy(), "/qb"])
+                .spawn()
+        } else {
+            std::process::Command::new(&installer_path).spawn()
+        };
+        spawn_res.map_err(|e| format!("Не удалось запустить установщик: {e}"))?;
+        app.exit(0);
+        Ok(())
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = installer_path;
+        Err("Самообновление установщиком поддерживается только на Windows".to_string())
+    }
+}
+
+#[tauri::command]
 async fn open_zapret_folder() -> Result<(), String> {
     let dir = config::zapret_dir();
     let _ = std::fs::create_dir_all(&dir);
@@ -876,6 +954,9 @@ pub fn run() {
             rollback_zapret_version,
             install_cloudflare,
             open_zapret_folder,
+            get_app_version,
+            check_app_update,
+            install_app_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running ZapretOne");
