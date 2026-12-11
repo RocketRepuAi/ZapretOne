@@ -356,6 +356,9 @@ pub fn kill_stray_winws() {
     }
 }
 
+const GITHUB_WEB_LATEST_RELEASE_URL: &str =
+    "https://github.com/flowseal/zapret-discord-youtube/releases/latest";
+
 pub async fn fetch_latest_release(
     installed_version: Option<String>,
 ) -> Result<ZapretReleaseInfo, String> {
@@ -365,38 +368,99 @@ pub async fn fetch_latest_release(
         .build()
         .map_err(|e| format!("HTTP client error: {e}"))?;
 
-    let resp = client
-        .get(GITHUB_LATEST_RELEASE_URL)
-        .send()
-        .await
-        .map_err(|e| format!("Не удалось связаться с GitHub API: {e}"))?;
+    // Try GitHub REST API first; if rate-limited (403/429 on shared Cloudflare WARP IPs),
+    // transparently fall back to the rate-limit-free web /releases/latest redirect.
+    if let Ok(resp) = client.get(GITHUB_LATEST_RELEASE_URL).send().await {
+        if resp.status().is_success() {
+            if let Ok(rel) = resp.json::<GhRelease>().await {
+                let zip_url = rel
+                    .assets
+                    .iter()
+                    .find(|a| a.name.to_lowercase().ends_with(".zip"))
+                    .map(|a| a.browser_download_url.clone());
 
-    if !resp.status().is_success() {
-        return Err(format!("GitHub API вернул статус {}", resp.status()));
+                let update_available = match &installed_version {
+                    Some(v) => v != &rel.tag_name,
+                    None => true,
+                };
+
+                return Ok(ZapretReleaseInfo {
+                    tag_name: rel.tag_name.clone(),
+                    name: rel.name.unwrap_or(rel.tag_name),
+                    published_at: rel.published_at,
+                    zip_url,
+                    html_url: rel.html_url,
+                    installed_version,
+                    update_available,
+                    has_backup: has_backup(),
+                });
+            }
+        }
     }
 
-    let rel: GhRelease = resp
-        .json()
+    // Fallback: follow https://github.com/flowseal/zapret-discord-youtube/releases/latest
+    // which redirects to .../releases/tag/<TAG> with no 60 req/hr API rate limit.
+    let web_resp = client
+        .get(GITHUB_WEB_LATEST_RELEASE_URL)
+        .send()
         .await
-        .map_err(|e| format!("Ошибка разбора ответа GitHub: {e}"))?;
+        .map_err(|e| format!("Не удалось проверить релиз на GitHub: {e}"))?;
 
-    let zip_url = rel
-        .assets
-        .iter()
-        .find(|a| a.name.to_lowercase().ends_with(".zip"))
-        .map(|a| a.browser_download_url.clone());
+    if !web_resp.status().is_success() {
+        return Err(format!(
+            "GitHub вернул статус {} при проверке релизов",
+            web_resp.status()
+        ));
+    }
+
+    let final_url = web_resp.url().to_string();
+    let tag_name = final_url
+        .split("/releases/tag/")
+        .nth(1)
+        .map(|s| s.split(['?', '#']).next().unwrap_or(s).trim().to_string())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "Не удалось определить тег последнего релиза на GitHub".to_string())?;
+
+    // Discover exact .zip asset URL from expanded_assets HTML, or use standard naming
+    let expanded_url = format!(
+        "https://github.com/flowseal/zapret-discord-youtube/releases/expanded_assets/{tag_name}"
+    );
+    let mut zip_url = None;
+    if let Ok(assets_resp) = client.get(&expanded_url).send().await {
+        if let Ok(html) = assets_resp.text().await {
+            for part in html.split("href=\"") {
+                if let Some(href) = part.split('"').next() {
+                    if href.contains("/releases/download/") && href.to_lowercase().ends_with(".zip")
+                    {
+                        zip_url = Some(if href.starts_with("http") {
+                            href.to_string()
+                        } else {
+                            format!("https://github.com{href}")
+                        });
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    let zip_url = zip_url.or_else(|| {
+        Some(format!(
+            "https://github.com/Flowseal/zapret-discord-youtube/releases/download/{tag_name}/zapret-discord-youtube-{tag_name}.zip"
+        ))
+    });
 
     let update_available = match &installed_version {
-        Some(v) => v != &rel.tag_name,
+        Some(v) => v != &tag_name,
         None => true,
     };
 
     Ok(ZapretReleaseInfo {
-        tag_name: rel.tag_name.clone(),
-        name: rel.name.unwrap_or(rel.tag_name),
-        published_at: rel.published_at,
+        tag_name: tag_name.clone(),
+        name: tag_name,
+        published_at: None,
         zip_url,
-        html_url: rel.html_url,
+        html_url: final_url,
         installed_version,
         update_available,
         has_backup: has_backup(),
