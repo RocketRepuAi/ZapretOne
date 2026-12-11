@@ -127,14 +127,14 @@ export function BrandLogo() {
   return (
     <svg viewBox="0 0 36 28" className="w-8 h-6" fill="none">
       <defs>
-        <linearGradient id="khakiBrand" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id="brandGradient" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#9ab36b" />
           <stop offset="100%" stopColor="#667843" />
         </linearGradient>
       </defs>
       <path
         d="M9.5 23.5H27.5C31.09 23.5 34 20.59 34 17C34 13.71 31.55 10.99 28.38 10.57C27.46 6.97 24.2 4.3 20.31 4.3C15.96 4.3 12.39 7.64 12.02 11.9C11.49 11.7 10.92 11.59 10.32 11.59C7.6 11.59 5.4 13.8 5.4 16.52C5.4 16.64 5.4 16.76 5.41 16.88C3.81 17.59 2.7 19.19 2.7 21.05C2.7 22.4 3.65 23.5 5.4 23.5H9.5Z"
-        fill="url(#khakiBrand)"
+        fill="url(#brandGradient)"
       />
     </svg>
   );

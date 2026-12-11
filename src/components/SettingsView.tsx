@@ -38,7 +38,7 @@ export function SettingsView({
           <select
             value={config.cloudflareMode}
             onChange={(e) => patch({ cloudflareMode: e.target.value })}
-            className="w-full bg-surface-900 border border-surface-700 focus:border-khaki-500 rounded-xl px-3 py-2 text-sm text-zinc-100 outline-none"
+            className="w-full bg-surface-900 border border-surface-700 focus:border-accent-500 rounded-xl px-3 py-2 text-sm text-zinc-100 outline-none"
           >
             <option value="warp">Трафик и DNS (UDP) — warp</option>
             <option value="warp+doh">WARP + DNS over HTTPS — warp+doh</option>
@@ -54,7 +54,7 @@ export function SettingsView({
             type="text"
             value={config.testUrl}
             onChange={(e) => patch({ testUrl: e.target.value })}
-            className="w-full bg-surface-900 border border-surface-700 focus:border-khaki-500 rounded-xl px-3 py-2 text-sm text-zinc-100 outline-none font-mono"
+            className="w-full bg-surface-900 border border-surface-700 focus:border-accent-500 rounded-xl px-3 py-2 text-sm text-zinc-100 outline-none font-mono"
           />
         </div>
       </div>
@@ -77,7 +77,7 @@ export function SettingsView({
           <select
             value={config.youtubeWsMode}
             onChange={(e) => patch({ youtubeWsMode: e.target.value })}
-            className="w-full bg-surface-900 border border-surface-700 focus:border-khaki-500 rounded-xl px-3 py-2 text-sm text-zinc-100 outline-none"
+            className="w-full bg-surface-900 border border-surface-700 focus:border-accent-500 rounded-xl px-3 py-2 text-sm text-zinc-100 outline-none"
           >
             <option value="ws-disorder">ws-disorder (рекомендуется)</option>
             <option value="ws-fake">ws-fake</option>
@@ -119,7 +119,7 @@ export function SettingsView({
           onClick={() => openZapretFolder()}
           className="px-4 py-2 rounded-xl text-xs font-medium bg-surface-800 hover:bg-surface-700 border border-surface-700 text-zinc-200 transition cursor-pointer flex items-center gap-2"
         >
-          <FolderOpen className="w-4 h-4 text-khaki-400" />
+          <FolderOpen className="w-4 h-4 text-accent-400" />
           Открыть папку Zapret
         </button>
 
@@ -127,7 +127,7 @@ export function SettingsView({
           onClick={onOpenWizard}
           className="px-4 py-2 rounded-xl text-xs font-medium bg-surface-800 hover:bg-surface-700 border border-surface-700 text-zinc-200 transition cursor-pointer flex items-center gap-2"
         >
-          <Wand2 className="w-4 h-4 text-khaki-400" />
+          <Wand2 className="w-4 h-4 text-accent-400" />
           Мастер первичной настройки
         </button>
       </div>
@@ -157,7 +157,7 @@ function ToggleRow({ label, description, checked, onChange }: ToggleRowProps) {
         type="button"
         onClick={() => onChange(!checked)}
         className={`w-10 h-6 rounded-full transition-colors p-0.5 cursor-pointer shrink-0 ${
-          checked ? "bg-khaki-500" : "bg-surface-700"
+          checked ? "bg-accent-500" : "bg-surface-700"
         }`}
       >
         <div

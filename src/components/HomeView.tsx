@@ -93,7 +93,7 @@ export function HomeView({
           {missingDeps ? (
             <button
               onClick={onOpenWizard}
-              className="px-7 py-2.5 rounded-xl text-sm font-semibold bg-khaki-500 hover:bg-khaki-400 text-surface-950 transition shadow-lg shadow-khaki-900/40 cursor-pointer flex items-center gap-2"
+              className="px-7 py-2.5 rounded-xl text-sm font-semibold bg-accent-500 hover:bg-accent-400 text-surface-950 transition shadow-lg shadow-accent-900/40 cursor-pointer flex items-center gap-2"
             >
               <ShieldAlert className="w-4 h-4" />
               Настроить компоненты
@@ -103,7 +103,7 @@ export function HomeView({
               onClick={onCancelProbe}
               className="px-7 py-2.5 rounded-xl text-sm font-semibold bg-surface-800 hover:bg-surface-700 border border-surface-700 text-white transition cursor-pointer flex items-center gap-2"
             >
-              <Loader2 className="w-4 h-4 animate-spin text-khaki-400" />
+              <Loader2 className="w-4 h-4 animate-spin text-accent-400" />
               Отменить подбор
             </button>
           ) : isConnected ? (
@@ -117,7 +117,7 @@ export function HomeView({
             <button
               onClick={onConnect}
               disabled={isBusy}
-              className="px-8 py-2.5 rounded-xl text-sm font-semibold bg-khaki-500 hover:bg-khaki-400 active:bg-khaki-600 text-surface-950 transition shadow-lg shadow-khaki-900/40 cursor-pointer disabled:opacity-60 flex items-center gap-2"
+              className="px-8 py-2.5 rounded-xl text-sm font-semibold bg-accent-500 hover:bg-accent-400 active:bg-accent-600 text-surface-950 transition shadow-lg shadow-accent-900/40 cursor-pointer disabled:opacity-60 flex items-center gap-2"
             >
               {isBusy && <Loader2 className="w-4 h-4 animate-spin" />}
               Подключить
@@ -135,7 +135,7 @@ export function HomeView({
               <button
                 onClick={onQuickAutoProbe}
                 disabled={isBusy || isProbing}
-                className="text-xs text-khaki-400 hover:text-khaki-300 transition flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                className="text-xs text-accent-400 hover:text-accent-300 transition flex items-center gap-1 cursor-pointer disabled:opacity-40"
                 title="Автоматически подобрать рабочую стратегию"
               >
                 <Sparkles className="w-3 h-3" />
@@ -148,7 +148,7 @@ export function HomeView({
                 value={currentStrategy}
                 disabled={isBusy || isProbing || env.strategies.length === 0}
                 onChange={(e) => onSelectStrategy(e.target.value)}
-                className="w-full appearance-none bg-surface-850 hover:bg-surface-800 border border-surface-700 focus:border-khaki-500 rounded-xl px-3.5 py-2.5 pr-9 text-sm text-zinc-100 outline-none transition cursor-pointer disabled:opacity-50"
+                className="w-full appearance-none bg-surface-850 hover:bg-surface-800 border border-surface-700 focus:border-accent-500 rounded-xl px-3.5 py-2.5 pr-9 text-sm text-zinc-100 outline-none transition cursor-pointer disabled:opacity-50"
               >
                 {env.strategies.length === 0 ? (
                   <option value="">Нет доступных стратегий</option>
@@ -168,13 +168,13 @@ export function HomeView({
         {/* Live Telemetry Strip when connected */}
         {isConnected && (
           <div className="mt-6 flex items-center justify-center gap-3 flex-wrap">
-            <div className="px-3 py-1.5 rounded-full bg-khaki-900/60 border border-khaki-700/50 text-xs text-khaki-300 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-khaki-400" />
+            <div className="px-3 py-1.5 rounded-full bg-accent-900/60 border border-accent-700/50 text-xs text-accent-300 flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-accent-400" />
               Cloudflare: {config.cloudflareMode.toUpperCase()}
             </div>
             {status.latencyMs !== null && (
               <div className="px-3 py-1.5 rounded-full bg-surface-850 border border-surface-700 text-xs text-zinc-300 flex items-center gap-1.5">
-                <Activity className="w-3.5 h-3.5 text-khaki-400" />
+                <Activity className="w-3.5 h-3.5 text-accent-400" />
                 {status.latencyMs} мс
               </div>
             )}

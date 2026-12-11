@@ -1,6 +1,6 @@
 # ZapretOne
 
-Единое Windows-приложение в тёмной стилистике Cloudflare One Client (с акцентом хаки / милитари), которое объединяет **[zapret-discord-youtube](https://github.com/flowseal/zapret-discord-youtube)** и **Cloudflare One Client (WARP)**.
+Единое Windows-приложение, которое объединяет **[zapret-discord-youtube](https://github.com/flowseal/zapret-discord-youtube)** и **Cloudflare One Client (WARP)**.
 
 ## Возможности
 

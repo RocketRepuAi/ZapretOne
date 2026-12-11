@@ -68,7 +68,7 @@ export function StrategiesView({
               <button
                 onClick={() => onRunProbe(true)}
                 disabled={isBusy || env.strategies.length === 0}
-                className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-khaki-500 hover:bg-khaki-400 text-surface-950 transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-accent-500 hover:bg-accent-400 text-surface-950 transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 Быстрый подбор
@@ -78,7 +78,7 @@ export function StrategiesView({
                 disabled={isBusy || env.strategies.length === 0}
                 className="px-3.5 py-2 rounded-lg text-xs font-medium bg-surface-800 hover:bg-surface-700 border border-surface-700 text-zinc-200 transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
               >
-                <Gauge className="w-3.5 h-3.5 text-khaki-400" />
+                <Gauge className="w-3.5 h-3.5 text-accent-400" />
                 Тест всех
               </button>
             </>
@@ -88,9 +88,9 @@ export function StrategiesView({
 
       {/* Live Probe Progress Bar */}
       {isProbing && probeProgress && (
-        <div className="mb-4 p-3.5 rounded-xl bg-surface-850 border border-khaki-700/50">
+        <div className="mb-4 p-3.5 rounded-xl bg-surface-850 border border-accent-700/50">
           <div className="flex items-center justify-between text-xs mb-2">
-            <span className="text-khaki-300 flex items-center gap-2">
+            <span className="text-accent-300 flex items-center gap-2">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
               Тестирование: <b>{probeProgress.currentStrategy}</b>
             </span>
@@ -100,7 +100,7 @@ export function StrategiesView({
           </div>
           <div className="w-full h-1.5 bg-surface-900 rounded-full overflow-hidden">
             <div
-              className="h-full bg-khaki-400 transition-all duration-300"
+              className="h-full bg-accent-400 transition-all duration-300"
               style={{
                 width: `${Math.round(
                   (probeProgress.currentIndex / Math.max(probeProgress.total, 1)) * 100
@@ -131,18 +131,18 @@ export function StrategiesView({
                 key={strat}
                 className={`flex items-center justify-between gap-3 px-4 py-3 rounded-xl border transition ${
                   isActive
-                    ? "bg-khaki-900/40 border-khaki-600/60"
+                    ? "bg-accent-900/40 border-accent-600/60"
                     : isSelected
-                      ? "bg-surface-850 border-khaki-700/50"
+                      ? "bg-surface-850 border-accent-700/50"
                       : "bg-surface-850/70 border-surface-700/70 hover:border-surface-700"
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   {isTestingNow ? (
-                    <Loader2 className="w-4 h-4 text-khaki-400 animate-spin shrink-0" />
+                    <Loader2 className="w-4 h-4 text-accent-400 animate-spin shrink-0" />
                   ) : res ? (
                     res.success ? (
-                      <CheckCircle2 className="w-4 h-4 text-khaki-400 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-accent-400 shrink-0" />
                     ) : (
                       <XCircle className="w-4 h-4 text-red-400/80 shrink-0" />
                     )
@@ -150,9 +150,9 @@ export function StrategiesView({
                     <span
                       className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                         isActive
-                          ? "bg-khaki-400"
+                          ? "bg-accent-400"
                           : isSelected
-                            ? "bg-khaki-600"
+                            ? "bg-accent-600"
                             : "bg-zinc-600"
                       }`}
                     />
@@ -172,20 +172,20 @@ export function StrategiesView({
 
                 <div className="flex items-center gap-2.5 shrink-0">
                   {res?.success && res.latencyMs !== null && (
-                    <span className="text-xs font-mono text-khaki-300 bg-khaki-900/50 px-2 py-0.5 rounded-md">
+                    <span className="text-xs font-mono text-accent-300 bg-accent-900/50 px-2 py-0.5 rounded-md">
                       {res.latencyMs} мс
                     </span>
                   )}
 
                   {isActive ? (
-                    <span className="text-xs font-medium text-khaki-300 px-2.5 py-1 rounded-lg bg-khaki-900/70">
+                    <span className="text-xs font-medium text-accent-300 px-2.5 py-1 rounded-lg bg-accent-900/70">
                       Активна
                     </span>
                   ) : (
                     <button
                       onClick={() => onActivateStrategy(strat)}
                       disabled={isProbing || isBusy}
-                      className="px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-800 hover:bg-khaki-500 hover:text-surface-950 text-zinc-200 transition cursor-pointer disabled:opacity-40 flex items-center gap-1"
+                      className="px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-800 hover:bg-accent-500 hover:text-surface-950 text-zinc-200 transition cursor-pointer disabled:opacity-40 flex items-center gap-1"
                     >
                       <Play className="w-3 h-3" />
                       Запустить

@@ -172,7 +172,7 @@ export function UpdatesView({
                 checkingApp ||
                 (appRelease !== null && !appRelease.updateAvailable)
               }
-              className="px-4 py-2 rounded-lg text-xs font-semibold bg-khaki-500 hover:bg-khaki-400 text-surface-950 transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+              className="px-4 py-2 rounded-lg text-xs font-semibold bg-accent-500 hover:bg-accent-400 text-surface-950 transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
             >
               {updatingApp ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -187,7 +187,7 @@ export function UpdatesView({
         {updatingApp && (
           <div className="w-full h-1.5 bg-surface-900 rounded-full overflow-hidden">
             <div
-              className="h-full bg-khaki-400 transition-all duration-300"
+              className="h-full bg-accent-400 transition-all duration-300"
               style={{ width: `${Math.max(appDownloadPct, 6)}%` }}
             />
           </div>
@@ -197,11 +197,11 @@ export function UpdatesView({
           <div className="pt-3 border-t border-surface-700 flex items-center justify-between text-xs">
             <div className="text-zinc-300">
               Последний релиз ZapretOne:{" "}
-              <span className="font-semibold text-khaki-300">
+              <span className="font-semibold text-accent-300">
                 v{appRelease.latestVersion}
               </span>
               {appRelease.updateAvailable && (
-                <span className="ml-2 px-2 py-0.5 rounded-full bg-khaki-900/70 text-khaki-300 text-[11px]">
+                <span className="ml-2 px-2 py-0.5 rounded-full bg-accent-900/70 text-accent-300 text-[11px]">
                   Доступно обновление
                 </span>
               )}
@@ -217,7 +217,7 @@ export function UpdatesView({
         )}
 
         {appMessage && (
-          <div className="p-3 rounded-xl bg-khaki-900/40 border border-khaki-700/50 text-xs text-khaki-300 flex items-center gap-2">
+          <div className="p-3 rounded-xl bg-accent-900/40 border border-accent-700/50 text-xs text-accent-300 flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             {appMessage}
           </div>
@@ -258,7 +258,7 @@ export function UpdatesView({
             <button
               onClick={handleUpdate}
               disabled={updating || checking}
-              className="px-4 py-2 rounded-lg text-xs font-semibold bg-khaki-500 hover:bg-khaki-400 text-surface-950 transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+              className="px-4 py-2 rounded-lg text-xs font-semibold bg-accent-500 hover:bg-accent-400 text-surface-950 transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
             >
               {updating ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -277,7 +277,7 @@ export function UpdatesView({
         {updating && (
           <div className="w-full h-1.5 bg-surface-900 rounded-full overflow-hidden">
             <div
-              className="h-full bg-khaki-400 transition-all duration-300"
+              className="h-full bg-accent-400 transition-all duration-300"
               style={{ width: `${Math.max(downloadPct, 6)}%` }}
             />
           </div>
@@ -287,11 +287,11 @@ export function UpdatesView({
           <div className="pt-3 border-t border-surface-700 flex items-center justify-between text-xs">
             <div className="text-zinc-300">
               Последний релиз Zapret:{" "}
-              <span className="font-semibold text-khaki-300">
+              <span className="font-semibold text-accent-300">
                 {release.tagName}
               </span>
               {release.updateAvailable && (
-                <span className="ml-2 px-2 py-0.5 rounded-full bg-khaki-900/70 text-khaki-300 text-[11px]">
+                <span className="ml-2 px-2 py-0.5 rounded-full bg-accent-900/70 text-accent-300 text-[11px]">
                   Доступно обновление
                 </span>
               )}
@@ -307,7 +307,7 @@ export function UpdatesView({
         )}
 
         {message && (
-          <div className="p-3 rounded-xl bg-khaki-900/40 border border-khaki-700/50 text-xs text-khaki-300 flex items-center gap-2">
+          <div className="p-3 rounded-xl bg-accent-900/40 border border-accent-700/50 text-xs text-accent-300 flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             {message}
           </div>
@@ -329,7 +329,7 @@ export function UpdatesView({
             </div>
             <div className="text-xs text-zinc-400 mt-0.5">
               Перед каждым обновлением сохраняется предыдущая версия и ваши файлы{" "}
-              <code className="text-khaki-300">*-user.txt</code>.
+              <code className="text-accent-300">*-user.txt</code>.
             </div>
           </div>
 

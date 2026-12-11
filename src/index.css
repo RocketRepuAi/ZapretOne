@@ -1,12 +1,12 @@
 @import "tailwindcss";
 
 @theme {
-  --color-khaki-300: #b2c788;
-  --color-khaki-400: #9ab36b;
-  --color-khaki-500: #7a8f52;
-  --color-khaki-600: #667843;
-  --color-khaki-700: #505f34;
-  --color-khaki-900: #252c1a;
+  --color-accent-300: #b2c788;
+  --color-accent-400: #9ab36b;
+  --color-accent-500: #7a8f52;
+  --color-accent-600: #667843;
+  --color-accent-700: #505f34;
+  --color-accent-900: #252c1a;
 
   --color-surface-950: #080908;
   --color-surface-900: #111311;

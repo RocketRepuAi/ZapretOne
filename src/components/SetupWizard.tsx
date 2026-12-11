@@ -96,7 +96,7 @@ export function SetupWizard({
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 {env.zapretInstalled ? (
-                  <CheckCircle2 className="w-5 h-5 text-khaki-400 shrink-0" />
+                  <CheckCircle2 className="w-5 h-5 text-accent-400 shrink-0" />
                 ) : (
                   <ShieldCheck className="w-5 h-5 text-zinc-400 shrink-0" />
                 )}
@@ -116,7 +116,7 @@ export function SetupWizard({
                 <button
                   onClick={handleInstallZapret}
                   disabled={installingZapret}
-                  className="px-3.5 py-2 rounded-lg text-xs font-medium bg-khaki-500 hover:bg-khaki-400 text-surface-950 transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shrink-0"
+                  className="px-3.5 py-2 rounded-lg text-xs font-medium bg-accent-500 hover:bg-accent-400 text-surface-950 transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shrink-0"
                 >
                   {installingZapret ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -131,7 +131,7 @@ export function SetupWizard({
             {installingZapret && (
               <div className="mt-3 w-full h-1.5 bg-surface-800 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-khaki-400 transition-all duration-300"
+                  className="h-full bg-accent-400 transition-all duration-300"
                   style={{ width: `${Math.max(downloadPct, 8)}%` }}
                 />
               </div>
@@ -143,7 +143,7 @@ export function SetupWizard({
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 {env.cloudflareInstalled ? (
-                  <CheckCircle2 className="w-5 h-5 text-khaki-400 shrink-0" />
+                  <CheckCircle2 className="w-5 h-5 text-accent-400 shrink-0" />
                 ) : (
                   <Wrench className="w-5 h-5 text-zinc-400 shrink-0" />
                 )}
@@ -163,7 +163,7 @@ export function SetupWizard({
                 <button
                   onClick={handleInstallCloudflare}
                   disabled={installingCf}
-                  className="px-3.5 py-2 rounded-lg text-xs font-medium bg-khaki-500 hover:bg-khaki-400 text-surface-950 transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shrink-0"
+                  className="px-3.5 py-2 rounded-lg text-xs font-medium bg-accent-500 hover:bg-accent-400 text-surface-950 transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shrink-0"
                 >
                   {installingCf ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -203,7 +203,7 @@ export function SetupWizard({
             {bothReady && (
               <button
                 onClick={() => handleComplete(true)}
-                className="px-4 py-2 rounded-lg text-xs font-semibold bg-khaki-500 hover:bg-khaki-400 text-surface-950 transition cursor-pointer flex items-center gap-1.5"
+                className="px-4 py-2 rounded-lg text-xs font-semibold bg-accent-500 hover:bg-accent-400 text-surface-950 transition cursor-pointer flex items-center gap-1.5"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 Подобрать стратегию и подключить

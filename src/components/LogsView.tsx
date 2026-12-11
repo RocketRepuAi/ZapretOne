@@ -22,7 +22,7 @@ export function LogsView({ logs, onClear }: LogsViewProps) {
   const levelColor = (level: string) => {
     switch (level) {
       case "success":
-        return "text-khaki-300";
+        return "text-accent-300";
       case "warn":
         return "text-amber-300";
       case "error":

@@ -296,13 +296,13 @@ export function App() {
                   <span className="flex items-center gap-3">
                     <Icon
                       className={`w-4 h-4 ${
-                        active ? "text-khaki-400" : "text-zinc-400"
+                        active ? "text-accent-400" : "text-zinc-400"
                       }`}
                     />
                     {item.label}
                   </span>
                   {item.badge && (
-                    <span className="w-2 h-2 rounded-full bg-khaki-400" />
+                    <span className="w-2 h-2 rounded-full bg-accent-400" />
                   )}
                 </button>
               );
@@ -316,12 +316,12 @@ export function App() {
             <span className="text-zinc-400">Статус</span>
             <span
               className={`flex items-center gap-1.5 font-medium ${
-                isConnected ? "text-khaki-400" : "text-zinc-400"
+                isConnected ? "text-accent-400" : "text-zinc-400"
               }`}
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  isConnected ? "bg-khaki-400" : "bg-zinc-500"
+                  isConnected ? "bg-accent-400" : "bg-zinc-500"
                 }`}
               />
               {isConnected ? "Защищено" : "Отключено"}
