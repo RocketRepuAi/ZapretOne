@@ -315,15 +315,19 @@ pub fn start_zapret_process(strategy_name: &str, cfg: &AppConfig) -> Result<Chil
         ));
     }
 
-    // Enable TCP timestamps on Windows (recommended by zapret service.bat)
+    // Enable TCP timestamps on Windows once per session (recommended by zapret service.bat)
     #[cfg(target_os = "windows")]
     {
-        let _ = Command::new("netsh")
-            .args(["interface", "tcp", "set", "global", "timestamps=enabled"])
-            .creation_flags(CREATE_NO_WINDOW)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
+        use std::sync::atomic::{AtomicBool, Ordering};
+        static TCP_TIMESTAMPS_SET: AtomicBool = AtomicBool::new(false);
+        if !TCP_TIMESTAMPS_SET.swap(true, Ordering::Relaxed) {
+            let _ = Command::new("netsh")
+                .args(["interface", "tcp", "set", "global", "timestamps=enabled"])
+                .creation_flags(CREATE_NO_WINDOW)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+        }
     }
 
     let mut cmd = Command::new(&parsed.executable);

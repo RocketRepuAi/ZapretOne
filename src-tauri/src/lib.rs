@@ -306,7 +306,7 @@ async fn wait_for_warp_connected_gen(
             }
             _ => {}
         }
-        if !interruptible_sleep(250, op_gen, my_gen).await {
+        if !interruptible_sleep(150, op_gen, my_gen).await {
             return WarpWaitOutcome::Superseded;
         }
     }
@@ -323,7 +323,7 @@ async fn wait_for_warp_disconnected_gen(timeout_ms: u64, op_gen: &AtomicU64, my_
             WarpStatus::Disconnected | WarpStatus::NotInstalled => return true,
             _ => {}
         }
-        if !interruptible_sleep(200, op_gen, my_gen).await {
+        if !interruptible_sleep(150, op_gen, my_gen).await {
             return false;
         }
     }
@@ -394,7 +394,8 @@ async fn update_config(
         .await;
     }
 
-    if new_config.cloudflare_mode != prev.cloudflare_mode {
+    let mode_changed = new_config.cloudflare_mode != prev.cloudflare_mode;
+    if mode_changed {
         *state.warp_ready_mode.lock().await = None;
     }
 
@@ -402,6 +403,38 @@ async fn update_config(
     {
         let mut cfg = state.config.lock().await;
         *cfg = new_config.clone();
+    }
+
+    // Apply Cloudflare mode immediately if currently connected (no disconnect needed)
+    if mode_changed {
+        let is_connected = state.status.lock().await.phase == ConnectionPhase::Connected;
+        if is_connected {
+            let mode = new_config.cloudflare_mode.clone();
+            let mode_for_log = mode.clone();
+            let res = tokio::task::spawn_blocking(move || cloudflare::set_mode(&mode)).await;
+            match res {
+                Ok(Ok(())) => {
+                    *state.warp_ready_mode.lock().await = Some(mode_for_log.clone());
+                    push_log(
+                        &app,
+                        &state,
+                        "success",
+                        format!("Режим Cloudflare переключён на {mode_for_log}."),
+                    )
+                    .await;
+                }
+                Ok(Err(err)) => {
+                    push_log(
+                        &app,
+                        &state,
+                        "warn",
+                        format!("Не удалось переключить режим Cloudflare на {mode_for_log}: {err}"),
+                    )
+                    .await;
+                }
+                Err(_) => {}
+            }
+        }
     }
 
     // If standby Zapret is running with outdated settings or fast reconnect was disabled, stop it cleanly
@@ -491,36 +524,22 @@ async fn connect_all(
         return Ok(state.status.lock().await.clone());
     }
 
-    let (zapret_ok, cf_ok, available) = tokio::task::spawn_blocking(|| {
-        (
-            zapret::is_zapret_installed(),
-            cloudflare::is_cloudflare_installed(),
-            zapret::list_strategies(),
-        )
-    })
-    .await
-    .map_err(|e| format!("Ошибка проверки окружения: {e}"))?;
-
-    if !zapret_ok {
-        return Err("Zapret не установлен. Сначала выполните первичную настройку.".to_string());
-    }
-    if !cf_ok {
-        return Err(
-            "Cloudflare One Client не установлен. Сначала выполните первичную настройку."
-                .to_string(),
-        );
-    }
-
+    let started_total = Instant::now();
     let mut cfg = state.config.lock().await.clone();
-    let chosen = strategy
-        .or_else(|| cfg.selected_strategy.clone())
-        .or_else(|| available.first().cloned())
-        .ok_or_else(|| "Не найдено ни одной стратегии (.bat) в папке zapret".to_string())?;
 
-    // Save selected strategy
-    cfg.selected_strategy = Some(chosen.clone());
-    let _ = save_config(&cfg);
-    *state.config.lock().await = cfg.clone();
+    // Fast path: check if we already have a strategy and warm-standby Zapret matching it
+    let requested_strategy = strategy.or_else(|| cfg.selected_strategy.clone());
+    let chosen = if let Some(s) = requested_strategy {
+        s
+    } else {
+        let available = tokio::task::spawn_blocking(zapret::list_strategies)
+            .await
+            .map_err(|e| format!("Ошибка чтения стратегий: {e}"))?;
+        available
+            .first()
+            .cloned()
+            .ok_or_else(|| "Не найдено ни одной стратегии (.bat) в папке zapret".to_string())?
+    };
 
     let desired_fp = ZapretFingerprint {
         strategy: chosen.clone(),
@@ -533,15 +552,48 @@ async fn connect_all(
 
     // Phase 1: Start Zapret (or instantly reuse warm-standby process!)
     let warm_hit = has_live_matching_zapret(&state, &desired_fp).await;
+    if !warm_hit {
+        let (zapret_ok, cf_ok) = tokio::task::spawn_blocking(|| {
+            (
+                zapret::is_zapret_installed(),
+                cloudflare::is_cloudflare_installed(),
+            )
+        })
+        .await
+        .map_err(|e| format!("Ошибка проверки окружения: {e}"))?;
+
+        if !zapret_ok {
+            return Err(
+                "Zapret не установлен. Сначала выполните первичную настройку.".to_string(),
+            );
+        }
+        if !cf_ok {
+            return Err(
+                "Cloudflare One Client не установлен. Сначала выполните первичную настройку."
+                    .to_string(),
+            );
+        }
+    }
+
+    // Save selected strategy only when it actually changed
+    if cfg.selected_strategy.as_deref() != Some(chosen.as_str()) {
+        cfg.selected_strategy = Some(chosen.clone());
+        let _ = save_config(&cfg);
+        *state.config.lock().await = cfg.clone();
+    }
+
+    let zapret_elapsed_ms: u64;
     if warm_hit {
+        zapret_elapsed_ms = 0;
         push_log(
             &app,
             &state,
             "info",
-            format!("Быстрое переподключение: Zapret ({chosen}) уже готов, запуск Cloudflare..."),
+            format!("Тёплый резерв: Zapret ({chosen}) уже запущен, подключаю Cloudflare..."),
         )
         .await;
     } else {
+        let zapret_started = Instant::now();
         {
             let mut s = state.status.lock().await;
             s.phase = ConnectionPhase::StartingZapret;
@@ -586,7 +638,7 @@ async fn connect_all(
         }
 
         // Give WinDivert driver a moment to initialize (interruptible on rapid disconnect/switch)
-        if !interruptible_sleep(1300, &state.op_generation, my_gen).await {
+        if !interruptible_sleep(900, &state.op_generation, my_gen).await {
             return Ok(state.status.lock().await.clone());
         }
 
@@ -618,6 +670,7 @@ async fn connect_all(
             emit_status(&app, &state).await;
             return Err(err);
         }
+        zapret_elapsed_ms = zapret_started.elapsed().as_millis() as u64;
     }
 
     if state.op_generation.load(Ordering::SeqCst) != my_gen {
@@ -625,6 +678,7 @@ async fn connect_all(
     }
 
     // Phase 2: Connect Cloudflare One Client
+    let cf_started = Instant::now();
     {
         let mut s = state.status.lock().await;
         s.phase = ConnectionPhase::ConnectingCloudflare;
@@ -713,6 +767,10 @@ async fn connect_all(
         }
     }
 
+    let cf_elapsed_secs = cf_started.elapsed().as_secs_f32();
+    let total_elapsed_secs = started_total.elapsed().as_secs_f32();
+    let zapret_elapsed_secs = zapret_elapsed_ms as f32 / 1000.0;
+
     // Mark Connected immediately without blocking on HTTP latency probe
     let snap = {
         let mut s = state.status.lock().await;
@@ -731,9 +789,13 @@ async fn connect_all(
         &state,
         "success",
         if warm_hit {
-            format!("Мгновенно подключено! Стратегия: {chosen}")
+            format!(
+                "Быстро подключено за {total_elapsed_secs:.1}с (тёплый резерв Zapret: 0.0с, Cloudflare: {cf_elapsed_secs:.1}с) — {chosen}"
+            )
         } else {
-            format!("Подключено! Стратегия: {chosen}")
+            format!(
+                "Подключено за {total_elapsed_secs:.1}с (Zapret: {zapret_elapsed_secs:.1}с, Cloudflare: {cf_elapsed_secs:.1}с) — {chosen}"
+            )
         },
     )
     .await;
@@ -789,12 +851,15 @@ async fn disconnect_all(
     let cf_installed = tokio::task::spawn_blocking(cloudflare::is_cloudflare_installed)
         .await
         .unwrap_or(false);
-    if cf_installed {
+    let final_warp_status = if cf_installed {
         let _ = warp_disconnect_async().await;
         if !wait_for_warp_disconnected_gen(2000, &state.op_generation, my_gen).await {
             return Ok(state.status.lock().await.clone());
         }
-    }
+        WarpStatus::Disconnected
+    } else {
+        WarpStatus::NotInstalled
+    };
 
     let cfg = state.config.lock().await.clone();
     let standby_secs = cfg.warm_standby_secs.clamp(10, 600);
@@ -807,7 +872,6 @@ async fn disconnect_all(
     if let Some(strat_name) = live_strat {
         let expires_at_ms = now_epoch_ms() + standby_secs * 1000;
         let sb_gen = state.standby_generation.fetch_add(1, Ordering::SeqCst) + 1;
-        let ws = warp_status_async().await;
 
         let snap = {
             let mut s = state.status.lock().await;
@@ -815,7 +879,7 @@ async fn disconnect_all(
             s.active_strategy = None;
             s.latency_ms = None;
             s.error_message = None;
-            s.warp_status = ws;
+            s.warp_status = final_warp_status;
             s.standby_strategy = Some(strat_name.clone());
             s.standby_expires_at_ms = Some(expires_at_ms);
             s.clone()

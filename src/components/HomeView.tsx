@@ -28,6 +28,7 @@ interface HomeViewProps {
   onCancelProbe: () => void;
   onQuickAutoProbe: () => void;
   onSelectStrategy: (strategy: string) => void;
+  onSelectCloudflareMode: (mode: string) => void;
   onOpenWizard: () => void;
 }
 
@@ -43,6 +44,7 @@ export function HomeView({
   onCancelProbe,
   onQuickAutoProbe,
   onSelectStrategy,
+  onSelectCloudflareMode,
   onOpenWizard,
 }: HomeViewProps) {
   const [standbyLeftSecs, setStandbyLeftSecs] = useState(0);
@@ -190,42 +192,69 @@ export function HomeView({
           </div>
         )}
 
-        {/* Strategy selector matching Cloudflare One's "Режим" dropdown */}
+        {/* Strategy & Cloudflare Mode selectors */}
         {!missingDeps && (
-          <div className="mt-8 w-full max-w-xs text-left">
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-medium text-zinc-400">
-                Стратегия Zapret
-              </label>
-              <button
-                onClick={onQuickAutoProbe}
-                disabled={isBusy || isProbing}
-                className="text-xs text-accent-400 hover:text-accent-300 transition flex items-center gap-1 cursor-pointer disabled:opacity-40"
-                title="Автоматически подобрать рабочую стратегию"
-              >
-                <Sparkles className="w-3 h-3" />
-                Автоподбор
-              </button>
+          <div className="mt-6 w-full max-w-xs text-left space-y-3">
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-medium text-zinc-400">
+                  Стратегия Zapret
+                </label>
+                <button
+                  onClick={onQuickAutoProbe}
+                  disabled={isBusy || isProbing}
+                  className="text-xs text-accent-400 hover:text-accent-300 transition flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                  title="Автоматически подобрать рабочую стратегию"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  Автоподбор
+                </button>
+              </div>
+
+              <div className="relative">
+                <select
+                  value={currentStrategy}
+                  disabled={isBusy || isProbing || env.strategies.length === 0}
+                  onChange={(e) => onSelectStrategy(e.target.value)}
+                  className="w-full appearance-none bg-surface-850 hover:bg-surface-800 border border-surface-700 focus:border-accent-500 rounded-xl px-3.5 py-2.5 pr-9 text-sm text-zinc-100 outline-none transition cursor-pointer disabled:opacity-50"
+                >
+                  {env.strategies.length === 0 ? (
+                    <option value="">Нет доступных стратегий</option>
+                  ) : (
+                    env.strategies.map((s) => (
+                      <option key={s} value={s} className="bg-surface-900">
+                        {s.replace(/\.bat$/i, "")}
+                      </option>
+                    ))
+                  )}
+                </select>
+                <ChevronDown className="w-4 h-4 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+              </div>
             </div>
 
-            <div className="relative">
-              <select
-                value={currentStrategy}
-                disabled={isBusy || isProbing || env.strategies.length === 0}
-                onChange={(e) => onSelectStrategy(e.target.value)}
-                className="w-full appearance-none bg-surface-850 hover:bg-surface-800 border border-surface-700 focus:border-accent-500 rounded-xl px-3.5 py-2.5 pr-9 text-sm text-zinc-100 outline-none transition cursor-pointer disabled:opacity-50"
-              >
-                {env.strategies.length === 0 ? (
-                  <option value="">Нет доступных стратегий</option>
-                ) : (
-                  env.strategies.map((s) => (
-                    <option key={s} value={s} className="bg-surface-900">
-                      {s.replace(/\.bat$/i, "")}
-                    </option>
-                  ))
-                )}
-              </select>
-              <ChevronDown className="w-4 h-4 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+            <div>
+              <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                Режим Cloudflare
+              </label>
+              <div className="relative">
+                <select
+                  value={config.cloudflareMode}
+                  disabled={isBusy || isProbing}
+                  onChange={(e) => onSelectCloudflareMode(e.target.value)}
+                  className="w-full appearance-none bg-surface-850 hover:bg-surface-800 border border-surface-700 focus:border-accent-500 rounded-xl px-3.5 py-2.5 pr-9 text-sm text-zinc-100 outline-none transition cursor-pointer disabled:opacity-50"
+                >
+                  <option value="warp" className="bg-surface-900">
+                    Трафик и DNS (WARP)
+                  </option>
+                  <option value="warp+doh" className="bg-surface-900">
+                    WARP + DNS over HTTPS
+                  </option>
+                  <option value="doh" className="bg-surface-900">
+                    Только DNS (DoH)
+                  </option>
+                </select>
+                <ChevronDown className="w-4 h-4 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+              </div>
             </div>
           </div>
         )}

@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 #[cfg(target_os = "windows")]
@@ -21,7 +21,29 @@ pub enum WarpStatus {
     Unknown(String),
 }
 
+use std::sync::Mutex;
+
+static CACHED_WARP_CLI: Mutex<Option<PathBuf>> = Mutex::new(None);
+
 pub fn find_warp_cli() -> Option<PathBuf> {
+    if let Ok(guard) = CACHED_WARP_CLI.lock() {
+        if let Some(ref cached) = *guard {
+            if cached == Path::new("warp-cli") || cached.exists() {
+                return Some(cached.clone());
+            }
+        }
+    }
+
+    let found = find_warp_cli_uncached();
+    if let Some(ref path) = found {
+        if let Ok(mut guard) = CACHED_WARP_CLI.lock() {
+            *guard = Some(path.clone());
+        }
+    }
+    found
+}
+
+fn find_warp_cli_uncached() -> Option<PathBuf> {
     #[cfg(target_os = "windows")]
     {
         let candidates = [
@@ -56,11 +78,8 @@ pub fn is_cloudflare_installed() -> bool {
     find_warp_cli().is_some()
 }
 
-fn run_warp_cli(args: &[&str]) -> Result<String, String> {
-    let cli = find_warp_cli()
-        .ok_or_else(|| "Cloudflare One Client (warp-cli) не найден в системе".to_string())?;
-
-    let mut cmd = Command::new(&cli);
+fn run_warp_cli_with(cli: &Path, args: &[&str]) -> Result<String, String> {
+    let mut cmd = Command::new(cli);
     cmd.arg("--accept-tos")
         .args(args)
         .stdin(Stdio::null())
@@ -85,12 +104,18 @@ fn run_warp_cli(args: &[&str]) -> Result<String, String> {
     }
 }
 
-pub fn get_status() -> WarpStatus {
-    if !is_cloudflare_installed() {
-        return WarpStatus::NotInstalled;
-    }
+fn run_warp_cli(args: &[&str]) -> Result<String, String> {
+    let cli = find_warp_cli()
+        .ok_or_else(|| "Cloudflare One Client (warp-cli) не найден в системе".to_string())?;
+    run_warp_cli_with(&cli, args)
+}
 
-    match run_warp_cli(&["status"]) {
+pub fn get_status() -> WarpStatus {
+    let Some(cli) = find_warp_cli() else {
+        return WarpStatus::NotInstalled;
+    };
+
+    match run_warp_cli_with(&cli, &["status"]) {
         Ok(out) => parse_warp_status(&out),
         Err(err) => {
             let lower = err.to_lowercase();

@@ -94,7 +94,7 @@ export function App() {
   const [probeResults, setProbeResults] = useState<ProbeResult[]>([]);
   const [downloadPct, setDownloadPct] = useState(0);
   const [appDownloadPct, setAppDownloadPct] = useState(0);
-  const [appVersion, setAppVersion] = useState("1.0.3");
+  const [appVersion, setAppVersion] = useState("1.0.4");
   const [showWizard, setShowWizard] = useState(false);
   const [hasUpdateBadge, setHasUpdateBadge] = useState(false);
 
@@ -228,6 +228,20 @@ export function App() {
         if (status.phase === "connected") {
           await handleConnect(strategy);
         }
+      } catch {
+        setConfig(prev);
+      }
+    }
+  };
+
+  const handleSelectCloudflareMode = async (mode: string) => {
+    const prev = config;
+    const next = { ...config, cloudflareMode: mode };
+    setConfig(next);
+    if (isTauri()) {
+      try {
+        const saved = await updateConfig(next);
+        setConfig(saved);
       } catch {
         setConfig(prev);
       }
@@ -395,6 +409,7 @@ export function App() {
             onCancelProbe={handleCancelProbe}
             onQuickAutoProbe={() => handleRunProbe(true)}
             onSelectStrategy={handleSelectStrategy}
+            onSelectCloudflareMode={handleSelectCloudflareMode}
             onOpenWizard={() => setShowWizard(true)}
           />
         ) : tab === "strategies" ? (
