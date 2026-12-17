@@ -7,6 +7,7 @@ use std::path::PathBuf;
 pub struct AppConfig {
     pub selected_strategy: Option<String>,
     pub cloudflare_mode: String,
+    pub cloudflare_protocol: String,
     pub game_filter_enabled: bool,
     pub youtube_ws_mode: String,
     pub auto_start: bool,
@@ -26,6 +27,7 @@ impl Default for AppConfig {
         Self {
             selected_strategy: None,
             cloudflare_mode: "warp".to_string(),
+            cloudflare_protocol: "auto".to_string(),
             game_filter_enabled: false,
             youtube_ws_mode: "ws-disorder".to_string(),
             auto_start: false,

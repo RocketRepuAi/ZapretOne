@@ -182,10 +182,14 @@ async fn warp_disconnect_async() -> Result<String, String> {
         .map_err(|e| format!("Ошибка потока warp-cli: {e}"))?
 }
 
-async fn warp_prepare_async(mode: String) -> (Result<(), String>, Result<(), String>) {
+async fn warp_prepare_async(
+    mode: String,
+    protocol: String,
+) -> (Result<(), String>, Result<(), String>) {
     tokio::task::spawn_blocking(move || {
         let reg = cloudflare::ensure_registered();
         let set_m = cloudflare::set_mode(&mode);
+        let _ = cloudflare::set_tunnel_protocol(&protocol);
         (reg, set_m)
     })
     .await
@@ -292,6 +296,7 @@ async fn wait_for_warp_connected_gen(
     cancel: &AtomicBool,
 ) -> WarpWaitOutcome {
     let deadline = Instant::now() + Duration::from_secs(timeout_secs);
+    let mut last_unknown: Option<String> = None;
     while Instant::now() < deadline {
         if op_gen.load(Ordering::SeqCst) != my_gen {
             return WarpWaitOutcome::Superseded;
@@ -304,13 +309,31 @@ async fn wait_for_warp_connected_gen(
             WarpStatus::NotInstalled => {
                 return WarpWaitOutcome::Failed("Cloudflare One Client не установлен".to_string());
             }
+            WarpStatus::RegistrationMissing => {
+                return WarpWaitOutcome::Failed(
+                    "Требуется регистрация Cloudflare WARP (выберите «Приватный просмотр» в клиенте Cloudflare)."
+                        .to_string(),
+                );
+            }
+            WarpStatus::Unknown(msg) => {
+                if msg.contains("MITM") {
+                    return WarpWaitOutcome::Failed(msg);
+                }
+                last_unknown = Some(msg);
+            }
             _ => {}
         }
         if !interruptible_sleep(150, op_gen, my_gen).await {
             return WarpWaitOutcome::Superseded;
         }
     }
-    WarpWaitOutcome::Failed("Таймаут подключения Cloudflare One Client".to_string())
+    match last_unknown {
+        Some(detail) => WarpWaitOutcome::Failed(format!("Таймаут Cloudflare: {detail}")),
+        None => WarpWaitOutcome::Failed(
+            "Таймаут подключения Cloudflare One Client. Попробуйте включить Game Filter или сменить протокол WARP (MASQUE/WireGuard) в Настройках."
+                .to_string(),
+        ),
+    }
 }
 
 async fn wait_for_warp_disconnected_gen(timeout_ms: u64, op_gen: &AtomicU64, my_gen: u64) -> bool {
@@ -332,6 +355,7 @@ async fn wait_for_warp_disconnected_gen(timeout_ms: u64, op_gen: &AtomicU64, my_
 
 async fn wait_for_warp_connected(timeout_secs: u64, cancel: &AtomicBool) -> Result<(), String> {
     let deadline = Instant::now() + Duration::from_secs(timeout_secs);
+    let mut last_unknown: Option<String> = None;
     while Instant::now() < deadline {
         if cancel.load(Ordering::Relaxed) {
             return Err("Отменено пользователем".to_string());
@@ -341,11 +365,26 @@ async fn wait_for_warp_connected(timeout_secs: u64, cancel: &AtomicBool) -> Resu
             WarpStatus::NotInstalled => {
                 return Err("Cloudflare One Client не установлен".to_string());
             }
+            WarpStatus::RegistrationMissing => {
+                return Err(
+                    "Требуется регистрация Cloudflare WARP (выберите «Приватный просмотр»)."
+                        .to_string(),
+                );
+            }
+            WarpStatus::Unknown(msg) => {
+                if msg.contains("MITM") {
+                    return Err(msg);
+                }
+                last_unknown = Some(msg);
+            }
             _ => {}
         }
         tokio::time::sleep(Duration::from_millis(400)).await;
     }
-    Err("Таймаут подключения Cloudflare One Client".to_string())
+    match last_unknown {
+        Some(detail) => Err(format!("Таймаут Cloudflare: {detail}")),
+        None => Err("Таймаут подключения Cloudflare One Client".to_string()),
+    }
 }
 
 #[tauri::command]
@@ -395,7 +434,8 @@ async fn update_config(
     }
 
     let mode_changed = new_config.cloudflare_mode != prev.cloudflare_mode;
-    if mode_changed {
+    let proto_changed = new_config.cloudflare_protocol != prev.cloudflare_protocol;
+    if mode_changed || proto_changed {
         *state.warp_ready_mode.lock().await = None;
     }
 
@@ -405,16 +445,15 @@ async fn update_config(
         *cfg = new_config.clone();
     }
 
-    // Apply Cloudflare mode immediately if currently connected (no disconnect needed)
-    if mode_changed {
+    // Apply Cloudflare mode/protocol immediately if currently connected
+    if mode_changed || proto_changed {
         let is_connected = state.status.lock().await.phase == ConnectionPhase::Connected;
-        if is_connected {
+        if mode_changed && is_connected {
             let mode = new_config.cloudflare_mode.clone();
             let mode_for_log = mode.clone();
             let res = tokio::task::spawn_blocking(move || cloudflare::set_mode(&mode)).await;
             match res {
                 Ok(Ok(())) => {
-                    *state.warp_ready_mode.lock().await = Some(mode_for_log.clone());
                     push_log(
                         &app,
                         &state,
@@ -433,6 +472,23 @@ async fn update_config(
                     .await;
                 }
                 Err(_) => {}
+            }
+        }
+        if proto_changed {
+            let proto = new_config.cloudflare_protocol.clone();
+            let proto_for_log = proto.clone();
+            let res =
+                tokio::task::spawn_blocking(move || cloudflare::set_tunnel_protocol(&proto)).await;
+            if let Ok(Ok(())) = res {
+                if proto_for_log != "auto" {
+                    push_log(
+                        &app,
+                        &state,
+                        "info",
+                        format!("Протокол Cloudflare WARP установлен: {proto_for_log}."),
+                    )
+                    .await;
+                }
             }
         }
     }
@@ -707,11 +763,12 @@ async fn connect_all(
         .await;
     }
 
-    // Only run registration + mode checks when not already verified for this mode
-    let needs_prepare = state.warp_ready_mode.lock().await.as_deref()
-        != Some(cfg.cloudflare_mode.as_str());
+    // Only run registration + mode/protocol checks when not already verified
+    let ready_key = format!("{}|{}", cfg.cloudflare_mode, cfg.cloudflare_protocol);
+    let needs_prepare = state.warp_ready_mode.lock().await.as_deref() != Some(ready_key.as_str());
     if needs_prepare {
-        let (reg_res, mode_res) = warp_prepare_async(cfg.cloudflare_mode.clone()).await;
+        let (reg_res, mode_res) =
+            warp_prepare_async(cfg.cloudflare_mode.clone(), cfg.cloudflare_protocol.clone()).await;
         if let Err(err) = reg_res {
             push_log(
                 &app,
@@ -721,7 +778,7 @@ async fn connect_all(
             )
             .await;
         } else if mode_res.is_ok() {
-            *state.warp_ready_mode.lock().await = Some(cfg.cloudflare_mode.clone());
+            *state.warp_ready_mode.lock().await = Some(ready_key.clone());
         }
     }
 
@@ -734,7 +791,8 @@ async fn connect_all(
         let lower = err.to_lowercase();
         if lower.contains("registration") || lower.contains("tos") || lower.contains("not registered") {
             *state.warp_ready_mode.lock().await = None;
-            let _ = warp_prepare_async(cfg.cloudflare_mode.clone()).await;
+            let _ = warp_prepare_async(cfg.cloudflare_mode.clone(), cfg.cloudflare_protocol.clone())
+                .await;
             connect_res = warp_connect_async().await;
         }
     }
@@ -1041,9 +1099,11 @@ async fn auto_probe_strategies(
     )
     .await;
 
-    let (reg_res, mode_res) = warp_prepare_async(cfg.cloudflare_mode.clone()).await;
+    let (reg_res, mode_res) =
+        warp_prepare_async(cfg.cloudflare_mode.clone(), cfg.cloudflare_protocol.clone()).await;
     if reg_res.is_ok() && mode_res.is_ok() {
-        *state.warp_ready_mode.lock().await = Some(cfg.cloudflare_mode.clone());
+        let ready_key = format!("{}|{}", cfg.cloudflare_mode, cfg.cloudflare_protocol);
+        *state.warp_ready_mode.lock().await = Some(ready_key);
     }
 
     let mut results: Vec<ProbeResult> = Vec::new();

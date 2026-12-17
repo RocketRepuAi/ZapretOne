@@ -18,6 +18,7 @@ export type WarpStatus =
 export interface AppConfig {
   selectedStrategy: string | null;
   cloudflareMode: string;
+  cloudflareProtocol: string;
   gameFilterEnabled: boolean;
   youtubeWsMode: string;
   autoStart: boolean;

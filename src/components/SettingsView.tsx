@@ -62,6 +62,21 @@ export function SettingsView({
 
         <div>
           <label className="block text-xs text-zinc-400 mb-1.5">
+            Протокол туннеля WARP (если провайдер блокирует UDP/WireGuard)
+          </label>
+          <select
+            value={config.cloudflareProtocol}
+            onChange={(e) => patch({ cloudflareProtocol: e.target.value })}
+            className="w-full bg-surface-900 border border-surface-700 focus:border-accent-500 rounded-xl px-3 py-2 text-sm text-zinc-100 outline-none"
+          >
+            <option value="auto">По умолчанию (не менять)</option>
+            <option value="MASQUE">MASQUE (HTTP/3 QUIC — рекомендуется при блокировках)</option>
+            <option value="WireGuard">WireGuard (UDP)</option>
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-xs text-zinc-400 mb-1.5">
             URL проверки соединения при автоподборе
           </label>
           <input

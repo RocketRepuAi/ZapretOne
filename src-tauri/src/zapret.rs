@@ -110,7 +110,8 @@ pub fn list_strategies() -> Vec<String> {
     items
 }
 
-/// Ensures user list files exist and are non-empty, matching service.bat :load_user_lists
+/// Ensures user list files exist and are non-empty, matching service.bat :load_user_lists,
+/// and guarantees Cloudflare WARP endpoints are present in list-general-user.txt.
 pub fn ensure_user_lists(root: &Path) {
     let lists_dir = root.join("lists");
     let _ = fs::create_dir_all(&lists_dir);
@@ -119,7 +120,7 @@ pub fn ensure_user_lists(root: &Path) {
         ("ipset-exclude-user.txt", "203.0.113.113/32\n"),
         (
             "list-general-user.txt",
-            "# Never leave this file empty\ndomain.example.abc\n",
+            "# Never leave this file empty\ncloudflareclient.com\nengage.cloudflareclient.com\n",
         ),
         ("list-exclude-user.txt", "domain.example.abc\n"),
     ];
@@ -132,6 +133,27 @@ pub fn ensure_user_lists(root: &Path) {
         };
         if needs_init {
             let _ = fs::write(&p, default_content);
+        }
+    }
+
+    // Ensure Cloudflare WARP domains are in list-general-user.txt for existing installs too
+    let user_general = lists_dir.join("list-general-user.txt");
+    if let Ok(existing) = fs::read_to_string(&user_general) {
+        let lower = existing.to_lowercase();
+        let mut to_append = String::new();
+        for domain in ["cloudflareclient.com", "engage.cloudflareclient.com"] {
+            if !lower.lines().any(|l| l.trim() == domain) {
+                to_append.push_str(domain);
+                to_append.push('\n');
+            }
+        }
+        if !to_append.is_empty() {
+            let mut updated = existing;
+            if !updated.ends_with('\n') && !updated.is_empty() {
+                updated.push('\n');
+            }
+            updated.push_str(&to_append);
+            let _ = fs::write(&user_general, updated);
         }
     }
 }

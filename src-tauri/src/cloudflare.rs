@@ -132,12 +132,19 @@ fn parse_warp_status(output: &str) -> WarpStatus {
     let lower = output.to_lowercase();
     if lower.contains("registration missing") || lower.contains("no registration") {
         WarpStatus::RegistrationMissing
+    } else if lower.contains("mitm") || lower.contains("cf_happy_eyeballs_mitm") {
+        WarpStatus::Unknown(
+            "Обнаружена подмена сертификата (MITM). Добавьте warp-svc.exe в исключения проверки HTTPS в антивирусе (например, Kaspersky) и включите Game Filter."
+                .to_string(),
+        )
     } else if lower.contains("status update: connected")
-        || (lower.contains("connected") && !lower.contains("disconnected"))
+        || (lower.contains("connected") && !lower.contains("disconnected") && !lower.contains("unable"))
     {
         WarpStatus::Connected
     } else if lower.contains("connecting") {
         WarpStatus::Connecting
+    } else if lower.contains("unable") || lower.contains("blocked") || lower.contains("reason:") {
+        WarpStatus::Unknown(output.lines().take(2).collect::<Vec<_>>().join(" ").trim().to_string())
     } else if lower.contains("disconnected") {
         WarpStatus::Disconnected
     } else {
@@ -160,6 +167,16 @@ pub fn set_mode(mode: &str) -> Result<(), String> {
         _ => "warp",
     };
     run_warp_cli(&["mode", valid_mode]).map(|_| ())
+}
+
+pub fn set_tunnel_protocol(protocol: &str) -> Result<(), String> {
+    match protocol {
+        "MASQUE" | "masque" => run_warp_cli(&["tunnel", "protocol", "set", "MASQUE"]).map(|_| ()),
+        "WireGuard" | "wireguard" => {
+            run_warp_cli(&["tunnel", "protocol", "set", "WireGuard"]).map(|_| ())
+        }
+        _ => Ok(()),
+    }
 }
 
 pub fn connect() -> Result<String, String> {

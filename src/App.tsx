@@ -49,6 +49,7 @@ type TabId = "home" | "strategies" | "updates" | "settings" | "logs";
 const DEFAULT_CONFIG: AppConfig = {
   selectedStrategy: null,
   cloudflareMode: "warp",
+  cloudflareProtocol: "auto",
   gameFilterEnabled: false,
   youtubeWsMode: "ws-disorder",
   autoStart: false,
@@ -94,7 +95,7 @@ export function App() {
   const [probeResults, setProbeResults] = useState<ProbeResult[]>([]);
   const [downloadPct, setDownloadPct] = useState(0);
   const [appDownloadPct, setAppDownloadPct] = useState(0);
-  const [appVersion, setAppVersion] = useState("1.0.6");
+  const [appVersion, setAppVersion] = useState("1.0.7");
   const [showWizard, setShowWizard] = useState(false);
   const [hasUpdateBadge, setHasUpdateBadge] = useState(false);
 
