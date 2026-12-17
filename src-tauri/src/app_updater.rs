@@ -178,101 +178,41 @@ where
     Ok(dest)
 }
 
-fn ps_single_quote(value: &str) -> String {
-    format!("'{}'", value.replace('\'', "''"))
-}
-
-/// Builds a self-deleting PowerShell script that waits for the current ZapretOne process to exit,
-/// runs the NSIS (`/S`) or MSI (`/qn`) installer silently in place, relaunches ZapretOne,
-/// and removes the temporary installer and script.
-pub fn build_silent_update_script(
-    current_pid: u32,
-    installer_path: &str,
-    exe_path: &str,
-    is_msi: bool,
-) -> String {
-    let installer_q = ps_single_quote(installer_path);
-    let exe_q = ps_single_quote(exe_path);
-    let is_msi_ps = if is_msi { "$true" } else { "$false" };
-
-    format!(
-        "\u{FEFF}$ErrorActionPreference = 'SilentlyContinue'\r\n\
-$oldPid = {current_pid}\r\n\
-$installer = {installer_q}\r\n\
-$exePath = {exe_q}\r\n\
-$isMsi = {is_msi_ps}\r\n\
-\r\n\
-try {{\r\n\
-    $proc = Get-Process -Id $oldPid -ErrorAction SilentlyContinue\r\n\
-    if ($proc) {{ $proc.WaitForExit(15000) | Out-Null }}\r\n\
-}} catch {{}}\r\n\
-Start-Sleep -Milliseconds 400\r\n\
-\r\n\
-if ($isMsi) {{\r\n\
-    Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', $installer, '/qn', '/norestart') -Wait -WindowStyle Hidden\r\n\
-}} else {{\r\n\
-    Start-Process -FilePath $installer -ArgumentList @('/S') -Wait -WindowStyle Hidden\r\n\
-}}\r\n\
-\r\n\
-Start-Sleep -Milliseconds 800\r\n\
-$running = Get-Process -Name 'ZapretOne' -ErrorAction SilentlyContinue\r\n\
-if (-not $running) {{\r\n\
-    if (Test-Path -LiteralPath $exePath) {{\r\n\
-        Start-Process -FilePath $exePath\r\n\
-    }} elseif (Test-Path -LiteralPath 'C:\\Program Files\\ZapretOne\\ZapretOne.exe') {{\r\n\
-        Start-Process -FilePath 'C:\\Program Files\\ZapretOne\\ZapretOne.exe'\r\n\
-    }}\r\n\
-}}\r\n\
-\r\n\
-Remove-Item -LiteralPath $installer -Force -ErrorAction SilentlyContinue\r\n\
-Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue\r\n"
-    )
+/// Returns native installer arguments for passive in-place update without PowerShell scripts.
+/// Tauri v2's NSIS installer natively supports `/P` (passive progress bar), `/UPDATE`, and `/R` (relaunch).
+pub fn native_update_args(is_msi: bool, installer_path: &str) -> Vec<String> {
+    if is_msi {
+        vec![
+            "/i".to_string(),
+            installer_path.to_string(),
+            "/passive".to_string(),
+            "/norestart".to_string(),
+        ]
+    } else {
+        vec!["/P".to_string(), "/UPDATE".to_string(), "/R".to_string()]
+    }
 }
 
 #[cfg(target_os = "windows")]
 pub fn launch_silent_self_update(installer_path: &std::path::Path) -> Result<(), String> {
-    use std::os::windows::process::CommandExt;
-    use std::process::{Command, Stdio};
+    use std::process::Command;
 
-    const CREATE_NO_WINDOW: u32 = 0x08000000;
-
-    let current_exe = std::env::current_exe()
-        .map_err(|e| format!("Не удалось определить путь к ZapretOne.exe: {e}"))?;
     let is_msi = installer_path
         .extension()
         .and_then(|e| e.to_str())
         .map(|e| e.eq_ignore_ascii_case("msi"))
         .unwrap_or(false);
 
-    let script_content = build_silent_update_script(
-        std::process::id(),
-        &installer_path.to_string_lossy(),
-        &current_exe.to_string_lossy(),
-        is_msi,
-    );
+    let path_str = installer_path.to_string_lossy().to_string();
+    let args = native_update_args(is_msi, &path_str);
 
-    let script_path = std::env::temp_dir().join("ZapretOne_SilentUpdate.ps1");
-    std::fs::write(&script_path, script_content.as_bytes())
-        .map_err(|e| format!("Не удалось создать скрипт обновления: {e}"))?;
+    let spawn_res = if is_msi {
+        Command::new("msiexec").args(&args).spawn()
+    } else {
+        Command::new(installer_path).args(&args).spawn()
+    };
 
-    Command::new("powershell.exe")
-        .args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-WindowStyle",
-            "Hidden",
-            "-File",
-            &script_path.to_string_lossy(),
-        ])
-        .creation_flags(CREATE_NO_WINDOW)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|e| format!("Не удалось запустить тихое обновление: {e}"))?;
-
+    spawn_res.map_err(|e| format!("Не удалось запустить установщик обновления: {e}"))?;
     Ok(())
 }
 
@@ -281,22 +221,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_ps_single_quote_escaping() {
-        assert_eq!(ps_single_quote(r"C:\Users\O'Connor\App.exe"), r"'C:\Users\O''Connor\App.exe'");
+    fn test_native_update_args_nsis() {
+        let args = native_update_args(false, r"C:\Temp\ZapretOne_Update_Setup.exe");
+        assert_eq!(args, vec!["/P", "/UPDATE", "/R"]);
     }
 
     #[test]
-    fn test_build_silent_update_script_has_bom_and_relaunch() {
-        let script = build_silent_update_script(
-            4242,
-            r"C:\Users\Иван\AppData\Local\Temp\ZapretOne_Update_Setup.exe",
-            r"C:\Program Files\ZapretOne\ZapretOne.exe",
-            false,
+    fn test_native_update_args_msi() {
+        let args = native_update_args(true, r"C:\Temp\ZapretOne_Update_Setup.msi");
+        assert_eq!(
+            args,
+            vec!["/i", r"C:\Temp\ZapretOne_Update_Setup.msi", "/passive", "/norestart"]
         );
-        assert!(script.starts_with('\u{FEFF}'));
-        assert!(script.contains("$oldPid = 4242"));
-        assert!(script.contains("'/S'"));
-        assert!(script.contains("Start-Process -FilePath $exePath"));
-        assert!(script.contains(r"C:\Users\Иван\AppData\Local\Temp\ZapretOne_Update_Setup.exe"));
     }
 }

@@ -25,5 +25,19 @@ npm run tauri build
 ```
 
 Готовые установщики появятся в:
-- `src-tauri/target/release/bundle/nsis/ZapretOne_1.0.0_x64-setup.exe`
-- `src-tauri/target/release/bundle/msi/ZapretOne_1.0.0_x64_en-US.msi`
+- `src-tauri/target/release/bundle/nsis/ZapretOne_<version>_x64-setup.exe`
+- `src-tauri/target/release/bundle/msi/ZapretOne_<version>_x64_en-US.msi`
+
+## Антивирусы и безопасность
+
+ZapretOne использует официальный драйвер `WinDivert` (из состава `zapret`) для обработки сетевых пакетов на уровне ОС. Из-за этого некоторые антивирусы (Kaspersky, Windows Defender, Dr.Web) могут выдавать ложные срабатывания (`RiskTool` / `PUA`).
+
+Рекомендуется добавить в исключения антивируса две папки:
+- `C:\Program Files\ZapretOne`
+- `%LOCALAPPDATA%\ZapretOne`
+
+Все официальные релизы собираются автоматически из открытого исходного кода через GitHub Actions.
+
+## Лицензия
+
+Проект распространяется под лицензией [MIT](LICENSE).
