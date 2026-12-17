@@ -1358,32 +1358,24 @@ async fn install_app_update(
         &app,
         &state,
         "info",
-        "Остановка соединений и запуск установщика обновления...",
+        "Остановка соединений и запуск тихого обновления с автоперезапуском...",
     )
     .await;
 
-    // Cleanly stop Cloudflare and Zapret before launching the installer
-    if cloudflare::is_cloudflare_installed() {
-        let _ = cloudflare::disconnect();
+    // Cleanly stop Cloudflare and Zapret before launching the silent updater
+    state.op_generation.fetch_add(1, Ordering::SeqCst);
+    let cf_installed = tokio::task::spawn_blocking(cloudflare::is_cloudflare_installed)
+        .await
+        .unwrap_or(false);
+    if cf_installed {
+        let _ = warp_disconnect_async().await;
         tokio::time::sleep(Duration::from_millis(400)).await;
     }
     stop_zapret_internal(&state).await;
 
     #[cfg(target_os = "windows")]
     {
-        let ext = installer_path
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("")
-            .to_lowercase();
-        let spawn_res = if ext == "msi" {
-            std::process::Command::new("msiexec")
-                .args(["/i", &installer_path.to_string_lossy(), "/qb"])
-                .spawn()
-        } else {
-            std::process::Command::new(&installer_path).spawn()
-        };
-        spawn_res.map_err(|e| format!("Не удалось запустить установщик: {e}"))?;
+        app_updater::launch_silent_self_update(&installer_path)?;
         app.exit(0);
         Ok(())
     }
@@ -1391,7 +1383,7 @@ async fn install_app_update(
     #[cfg(not(target_os = "windows"))]
     {
         let _ = installer_path;
-        Err("Самообновление установщиком поддерживается только на Windows".to_string())
+        Err("Самообновление поддерживается только на Windows".to_string())
     }
 }
 

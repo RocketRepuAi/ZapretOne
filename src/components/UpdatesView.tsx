@@ -149,7 +149,7 @@ export function UpdatesView({
               v{appVersion}
             </div>
             <div className="text-xs text-zinc-500 mt-0.5">
-              Скачает свежий установщик и запустит обновление автоматически
+              Скачает новую версию, тихо обновит приложение и автоматически перезапустит его
             </div>
           </div>
 
@@ -179,7 +179,11 @@ export function UpdatesView({
               ) : (
                 <Rocket className="w-3.5 h-3.5" />
               )}
-              {updatingApp ? `Загрузка ${appDownloadPct}%` : "Обновить приложение"}
+              {updatingApp
+                ? appDownloadPct >= 100
+                  ? "Установка и перезапуск…"
+                  : `Загрузка ${appDownloadPct}%`
+                : "Обновить приложение"}
             </button>
           </div>
         </div>
