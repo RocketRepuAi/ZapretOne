@@ -658,10 +658,16 @@ async fn connect_all(
         };
 
         if let Some(code) = exited_code {
-            let err = format!(
-                "Процесс Zapret неожиданно завершился (код {:?}). Проверьте права администратора.",
-                code
-            );
+            let code_str = code
+                .map(|c| c.to_string())
+                .unwrap_or_else(|| "неизвестен".to_string());
+            let details = zapret::read_last_zapret_error();
+            let err = match details {
+                Some(msg) => format!("Процесс Zapret завершился (код {code_str}): {msg}"),
+                None => format!(
+                    "Процесс Zapret неожиданно завершился (код {code_str}). Проверьте права администратора и исключения антивируса."
+                ),
+            };
             push_log(&app, &state, "error", &err).await;
             let mut s = state.status.lock().await;
             s.phase = ConnectionPhase::Error;

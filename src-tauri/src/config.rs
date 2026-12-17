@@ -53,12 +53,49 @@ pub fn config_path() -> PathBuf {
     app_data_dir().join("config.json")
 }
 
+pub fn zapret_stderr_log_path() -> PathBuf {
+    app_data_dir().join("zapret_stderr.log")
+}
+
+fn path_needs_ascii_fallback(path: &std::path::Path) -> bool {
+    let s = path.to_string_lossy();
+    !s.is_ascii() || s.contains(' ')
+}
+
+/// Returns an ASCII-safe directory for Zapret binaries/drivers (Cygwin winws2.exe and WinDivert
+/// fail with exit code 2 when paths contain Cyrillic/non-ASCII characters).
+fn zapret_root_base() -> PathBuf {
+    let default_dir = app_data_dir();
+
+    #[cfg(target_os = "windows")]
+    {
+        if path_needs_ascii_fallback(&default_dir) {
+            let program_data = std::env::var("ProgramData")
+                .ok()
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| r"C:\ProgramData".to_string());
+            let safe_dir = PathBuf::from(program_data).join("ZapretOne");
+            if fs::create_dir_all(&safe_dir).is_ok() {
+                // One-time migration if zapret was previously installed under a Cyrillic user profile
+                let old_zapret = default_dir.join("zapret");
+                let new_zapret = safe_dir.join("zapret");
+                if old_zapret.exists() && !new_zapret.exists() {
+                    let _ = fs::rename(&old_zapret, &new_zapret);
+                }
+                return safe_dir;
+            }
+        }
+    }
+
+    default_dir
+}
+
 pub fn zapret_dir() -> PathBuf {
-    app_data_dir().join("zapret")
+    zapret_root_base().join("zapret")
 }
 
 pub fn zapret_backup_dir() -> PathBuf {
-    app_data_dir().join("zapret_backup")
+    zapret_root_base().join("zapret_backup")
 }
 
 pub fn load_config() -> AppConfig {

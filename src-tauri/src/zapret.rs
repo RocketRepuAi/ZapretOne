@@ -222,13 +222,14 @@ pub fn parse_strategy_bat(
         .ok_or_else(|| format!("В файле {strategy_name} не найдена команда запуска winws/winws2"))?;
 
     let bin_dir = root.join("bin");
-    let lists_dir = root.join("lists");
     let lua_dir = root.join("lua");
 
+    // Use relative paths from working_dir (`bin/`) so Cygwin winws/winws2 never fails
+    // on non-ASCII (Cyrillic) or space-containing Windows user profile paths.
     let sep = std::path::MAIN_SEPARATOR_STR;
-    let bin_str = format!("{}{}", bin_dir.to_string_lossy(), sep);
-    let lists_str = format!("{}{}", lists_dir.to_string_lossy(), sep);
-    let lua_str = format!("{}{}", lua_dir.to_string_lossy(), sep);
+    let bin_rel = format!(".{sep}");
+    let lists_rel = format!("..{sep}lists{sep}");
+    let lua_rel = format!("..{sep}lua{sep}");
 
     let game_range = if cfg.game_filter_enabled {
         "1024-65535"
@@ -243,9 +244,9 @@ pub fn parse_strategy_bat(
     };
 
     let expanded = start_line
-        .replace("%BIN%", &bin_str)
-        .replace("%LISTS%", &lists_str)
-        .replace("%LUA%", &lua_str)
+        .replace("%BIN%", &bin_rel)
+        .replace("%LISTS%", &lists_rel)
+        .replace("%LUA%", &lua_rel)
         .replace("%GameFilterTCP%", game_range)
         .replace("%GameFilterUDP%", game_range)
         .replace("%GameFilter%", game_range)
@@ -263,7 +264,11 @@ pub fn parse_strategy_bat(
         })
         .ok_or_else(|| "Не удалось определить путь к winws.exe / winws2.exe".to_string())?;
 
-    let executable = PathBuf::from(&tokens[exe_idx]);
+    let exe_name = Path::new(&tokens[exe_idx])
+        .file_name()
+        .map(|n| n.to_os_string())
+        .ok_or_else(|| "Не удалось определить имя исполняемого файла winws".to_string())?;
+    let executable = bin_dir.join(exe_name);
     let args = tokens[exe_idx + 1..]
         .iter()
         .filter(|a| !a.is_empty())
@@ -303,6 +308,27 @@ fn tokenize_windows_args(input: &str) -> Vec<String> {
     tokens
 }
 
+pub fn read_last_zapret_error() -> Option<String> {
+    let path = crate::config::zapret_stderr_log_path();
+    let content = fs::read_to_string(path).ok()?;
+    let lines: Vec<&str> = content
+        .lines()
+        .map(|l| l.trim())
+        .filter(|l| !l.is_empty())
+        .collect();
+    if lines.is_empty() {
+        return None;
+    }
+    let tail: Vec<&str> = lines.iter().rev().take(3).rev().copied().collect();
+    let joined = tail.join(" | ");
+    if joined.chars().count() > 280 {
+        let clipped: String = joined.chars().take(280).collect();
+        Some(format!("{clipped}…"))
+    } else {
+        Some(joined)
+    }
+}
+
 pub fn start_zapret_process(strategy_name: &str, cfg: &AppConfig) -> Result<Child, String> {
     let root = zapret_dir();
     ensure_user_lists(&root);
@@ -330,12 +356,21 @@ pub fn start_zapret_process(strategy_name: &str, cfg: &AppConfig) -> Result<Chil
         }
     }
 
+    let log_path = crate::config::zapret_stderr_log_path();
+    let (stdout_cfg, stderr_cfg) = match File::create(&log_path) {
+        Ok(file) => match file.try_clone() {
+            Ok(clone) => (Stdio::from(clone), Stdio::from(file)),
+            Err(_) => (Stdio::null(), Stdio::from(file)),
+        },
+        Err(_) => (Stdio::null(), Stdio::null()),
+    };
+
     let mut cmd = Command::new(&parsed.executable);
     cmd.args(&parsed.args)
         .current_dir(&parsed.working_dir)
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
+        .stdout(stdout_cfg)
+        .stderr(stderr_cfg);
 
     #[cfg(target_os = "windows")]
     {

@@ -94,7 +94,7 @@ export function App() {
   const [probeResults, setProbeResults] = useState<ProbeResult[]>([]);
   const [downloadPct, setDownloadPct] = useState(0);
   const [appDownloadPct, setAppDownloadPct] = useState(0);
-  const [appVersion, setAppVersion] = useState("1.0.5");
+  const [appVersion, setAppVersion] = useState("1.0.6");
   const [showWizard, setShowWizard] = useState(false);
   const [hasUpdateBadge, setHasUpdateBadge] = useState(false);
 

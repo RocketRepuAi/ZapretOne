@@ -1,6 +1,6 @@
 [package]
 name = "zapret-one"
-version = "1.0.5"
+version = "1.0.6"
 description = "ZapretOne — Unified launcher for zapret + Cloudflare One Client"
 authors = ["ZapretOne"]
 edition = "2021"
