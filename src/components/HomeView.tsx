@@ -1,4 +1,13 @@
-import { Activity, ChevronDown, Loader2, Sparkles, ShieldAlert } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  Activity,
+  ChevronDown,
+  Loader2,
+  ShieldAlert,
+  Sparkles,
+  X,
+  Zap,
+} from "lucide-react";
 import type {
   AppConfig,
   EnvironmentStatus,
@@ -15,6 +24,7 @@ interface HomeViewProps {
   probeProgress: ProbeProgressPayload | null;
   onConnect: () => void;
   onDisconnect: () => void;
+  onStopStandby: () => void;
   onCancelProbe: () => void;
   onQuickAutoProbe: () => void;
   onSelectStrategy: (strategy: string) => void;
@@ -29,17 +39,40 @@ export function HomeView({
   probeProgress,
   onConnect,
   onDisconnect,
+  onStopStandby,
   onCancelProbe,
   onQuickAutoProbe,
   onSelectStrategy,
   onOpenWizard,
 }: HomeViewProps) {
+  const [standbyLeftSecs, setStandbyLeftSecs] = useState(0);
+
+  useEffect(() => {
+    const expiresAt = status.standbyExpiresAtMs;
+    if (status.phase !== "disconnected" || !expiresAt || !status.standbyStrategy) {
+      setStandbyLeftSecs(0);
+      return;
+    }
+
+    const update = () => {
+      const left = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+      setStandbyLeftSecs(left);
+    };
+    update();
+    const id = window.setInterval(update, 500);
+    return () => window.clearInterval(id);
+  }, [status.phase, status.standbyExpiresAtMs, status.standbyStrategy]);
+
   const isConnected = status.phase === "connected";
   const isProbing = status.phase === "probing";
-  const isBusy =
-    status.phase === "startingZapret" ||
-    status.phase === "connectingCloudflare" ||
-    status.phase === "disconnecting";
+  const isConnecting =
+    status.phase === "startingZapret" || status.phase === "connectingCloudflare";
+  const isDisconnecting = status.phase === "disconnecting";
+  const isBusy = isConnecting || isDisconnecting;
+  const isStandbyReady =
+    status.phase === "disconnected" &&
+    status.standbyStrategy !== null &&
+    standbyLeftSecs > 0;
 
   const missingDeps = !env.zapretInstalled || !env.cloudflareInstalled;
 
@@ -54,14 +87,16 @@ export function HomeView({
   };
 
   const subtitleMap: Record<StatusSnapshot["phase"], string> = {
-    disconnected: "Ваше интернет-подключение не защищено.",
+    disconnected: isStandbyReady
+      ? "Cloudflare отключён. Тёплый резерв активен для мгновенного возврата."
+      : "Ваше интернет-подключение не защищено.",
     startingZapret: "Инициализация WinDivert и запуск обхода DPI…",
     connectingCloudflare: "Запуск туннеля Cloudflare One Client (WARP)…",
     probing: probeProgress
       ? `Проверка ${probeProgress.currentIndex}/${probeProgress.total}: ${probeProgress.currentStrategy}`
       : "Тестирование доступных стратегий Zapret…",
     connected: "Zapret + Cloudflare One активны. Соединение защищено.",
-    disconnecting: "Остановка Cloudflare и завершение Zapret…",
+    disconnecting: "Остановка туннеля Cloudflare…",
     error: status.errorMessage ?? "Не удалось установить соединение.",
   };
 
@@ -106,6 +141,22 @@ export function HomeView({
               <Loader2 className="w-4 h-4 animate-spin text-accent-400" />
               Отменить подбор
             </button>
+          ) : isConnecting ? (
+            <button
+              onClick={onDisconnect}
+              className="px-7 py-2.5 rounded-xl text-sm font-semibold bg-surface-800 hover:bg-red-950/70 border border-surface-700 hover:border-red-700/60 text-white transition cursor-pointer flex items-center gap-2"
+            >
+              <Loader2 className="w-4 h-4 animate-spin text-accent-400" />
+              Отменить
+            </button>
+          ) : isDisconnecting ? (
+            <button
+              disabled
+              className="px-8 py-2.5 rounded-xl text-sm font-semibold bg-surface-800 border border-surface-700 text-zinc-300 opacity-75 flex items-center gap-2"
+            >
+              <Loader2 className="w-4 h-4 animate-spin" />
+              Отключение…
+            </button>
           ) : isConnected ? (
             <button
               onClick={onDisconnect}
@@ -116,14 +167,28 @@ export function HomeView({
           ) : (
             <button
               onClick={onConnect}
-              disabled={isBusy}
-              className="px-8 py-2.5 rounded-xl text-sm font-semibold bg-accent-500 hover:bg-accent-400 active:bg-accent-600 text-surface-950 transition shadow-lg shadow-accent-900/40 cursor-pointer disabled:opacity-60 flex items-center gap-2"
+              className="px-8 py-2.5 rounded-xl text-sm font-semibold bg-accent-500 hover:bg-accent-400 active:bg-accent-600 text-surface-950 transition shadow-lg shadow-accent-900/40 cursor-pointer flex items-center gap-2"
             >
-              {isBusy && <Loader2 className="w-4 h-4 animate-spin" />}
-              Подключить
+              {isStandbyReady && <Zap className="w-4 h-4" />}
+              {isStandbyReady ? "Быстро подключить" : "Подключить"}
             </button>
           )}
         </div>
+
+        {/* Warm Standby Badge when disconnected with Zapret held ready */}
+        {isStandbyReady && (
+          <div className="mt-3.5 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent-900/40 border border-accent-700/40 text-xs text-accent-300">
+            <Zap className="w-3 h-3 text-accent-400" />
+            <span>Тёплый резерв · {standbyLeftSecs}с</span>
+            <button
+              onClick={onStopStandby}
+              title="Остановить Zapret сейчас"
+              className="ml-0.5 p-0.5 rounded-full hover:bg-accent-800/60 text-accent-300/80 hover:text-white transition cursor-pointer"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+        )}
 
         {/* Strategy selector matching Cloudflare One's "Режим" dropdown */}
         {!missingDeps && (

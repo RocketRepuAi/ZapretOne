@@ -46,6 +46,10 @@ export async function disconnectAll(): Promise<StatusSnapshot> {
   return invoke<StatusSnapshot>("disconnect_all");
 }
 
+export async function stopStandby(): Promise<StatusSnapshot> {
+  return invoke<StatusSnapshot>("stop_standby");
+}
+
 export async function cancelProbe(): Promise<void> {
   return invoke("cancel_probe");
 }

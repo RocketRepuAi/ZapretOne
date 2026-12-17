@@ -25,6 +25,7 @@ import {
   onLogEntry,
   onProbeProgress,
   onStatusChanged,
+  stopStandby,
   updateConfig,
 } from "./api";
 import { BrandLogo } from "./components/CloudEmblem";
@@ -50,9 +51,13 @@ const DEFAULT_CONFIG: AppConfig = {
   cloudflareMode: "warp",
   gameFilterEnabled: false,
   youtubeWsMode: "ws-disorder",
+  autoStart: false,
+  startMinimized: true,
   autoConnect: false,
   autoCheckUpdates: true,
   minimizeToTray: true,
+  fastReconnectEnabled: true,
+  warmStandbySecs: 60,
   testUrl: "https://discord.com/api/v10/gateway",
   installedZapretVersion: null,
   onboardingCompleted: false,
@@ -74,6 +79,8 @@ const DEFAULT_STATUS: StatusSnapshot = {
   latencyMs: null,
   errorMessage: null,
   warpStatus: "disconnected",
+  standbyStrategy: null,
+  standbyExpiresAtMs: null,
 };
 
 export function App() {
@@ -87,7 +94,7 @@ export function App() {
   const [probeResults, setProbeResults] = useState<ProbeResult[]>([]);
   const [downloadPct, setDownloadPct] = useState(0);
   const [appDownloadPct, setAppDownloadPct] = useState(0);
-  const [appVersion, setAppVersion] = useState("1.0.1");
+  const [appVersion, setAppVersion] = useState("1.0.2");
   const [showWizard, setShowWizard] = useState(false);
   const [hasUpdateBadge, setHasUpdateBadge] = useState(false);
 
@@ -190,36 +197,54 @@ export function App() {
   const handleConnect = async (strategyOverride?: string) => {
     try {
       await connectAll(strategyOverride ?? config.selectedStrategy);
-      await refreshEnv();
     } catch {
-      await refreshEnv();
+      // Status and error details are pushed via status-changed & log-entry events
     }
   };
 
   const handleDisconnect = async () => {
     try {
       await disconnectAll();
-      await refreshEnv();
     } catch {
-      await refreshEnv();
+      // Status updates arrive via status-changed event
+    }
+  };
+
+  const handleStopStandby = async () => {
+    try {
+      await stopStandby();
+    } catch {
+      // Ignore errors
     }
   };
 
   const handleSelectStrategy = async (strategy: string) => {
+    const prev = config;
     const next = { ...config, selectedStrategy: strategy };
     setConfig(next);
     if (isTauri()) {
-      await updateConfig(next);
-      if (status.phase === "connected") {
-        await handleConnect(strategy);
+      try {
+        await updateConfig(next);
+        if (status.phase === "connected") {
+          await handleConnect(strategy);
+        }
+      } catch {
+        setConfig(prev);
       }
     }
   };
 
   const handleUpdateConfig = async (next: AppConfig) => {
+    const prev = config;
     setConfig(next);
     if (isTauri()) {
-      await updateConfig(next);
+      try {
+        const saved = await updateConfig(next);
+        setConfig(saved);
+      } catch (e) {
+        setConfig(prev);
+        throw e;
+      }
     }
   };
 
@@ -366,6 +391,7 @@ export function App() {
             probeProgress={probeProgress}
             onConnect={() => handleConnect()}
             onDisconnect={handleDisconnect}
+            onStopStandby={handleStopStandby}
             onCancelProbe={handleCancelProbe}
             onQuickAutoProbe={() => handleRunProbe(true)}
             onSelectStrategy={handleSelectStrategy}

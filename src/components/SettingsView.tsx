@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { FolderOpen, Wand2 } from "lucide-react";
 import { openZapretFolder } from "../api";
 import type { AppConfig, EnvironmentStatus } from "../types";
@@ -5,7 +6,7 @@ import type { AppConfig, EnvironmentStatus } from "../types";
 interface SettingsViewProps {
   config: AppConfig;
   env: EnvironmentStatus;
-  onChangeConfig: (next: AppConfig) => void;
+  onChangeConfig: (next: AppConfig) => Promise<void>;
   onOpenWizard: () => void;
 }
 
@@ -15,8 +16,15 @@ export function SettingsView({
   onChangeConfig,
   onOpenWizard,
 }: SettingsViewProps) {
-  const patch = (partial: Partial<AppConfig>) => {
-    onChangeConfig({ ...config, ...partial });
+  const [configError, setConfigError] = useState<string | null>(null);
+
+  const patch = async (partial: Partial<AppConfig>) => {
+    setConfigError(null);
+    try {
+      await onChangeConfig({ ...config, ...partial });
+    } catch (e) {
+      setConfigError(String(e));
+    }
   };
 
   return (
@@ -27,6 +35,12 @@ export function SettingsView({
           Параметры Cloudflare One Client, модулей Zapret и поведения программы
         </p>
       </div>
+
+      {configError && (
+        <div className="p-3 rounded-xl bg-red-950/50 border border-red-800/60 text-xs text-red-200">
+          {configError}
+        </div>
+      )}
 
       {/* Cloudflare Mode */}
       <div className="p-4 rounded-2xl bg-surface-850 border border-surface-700 space-y-3">
@@ -87,9 +101,55 @@ export function SettingsView({
         </div>
       </div>
 
+      {/* Fast Reconnect / Warm Standby */}
+      <div className="p-4 rounded-2xl bg-surface-850 border border-surface-700 space-y-3">
+        <div className="text-sm font-medium text-white">Подключение и стабильность</div>
+
+        <ToggleRow
+          label="Быстрое переподключение (тёплый резерв)"
+          description="Удерживает Zapret в памяти после отключения Cloudflare, чтобы повторное подключение происходило почти мгновенно и без сбоев драйвера"
+          checked={config.fastReconnectEnabled}
+          onChange={(v) => patch({ fastReconnectEnabled: v })}
+        />
+
+        {config.fastReconnectEnabled && (
+          <div>
+            <label className="block text-xs text-zinc-400 mb-1.5">
+              Время удержания тёплого резерва после отключения
+            </label>
+            <select
+              value={config.warmStandbySecs}
+              onChange={(e) => patch({ warmStandbySecs: Number(e.target.value) })}
+              className="w-full bg-surface-900 border border-surface-700 focus:border-accent-500 rounded-xl px-3 py-2 text-sm text-zinc-100 outline-none"
+            >
+              <option value={30}>30 секунд</option>
+              <option value={60}>60 секунд (рекомендуется)</option>
+              <option value={120}>2 минуты</option>
+              <option value={300}>5 минут</option>
+            </select>
+          </div>
+        )}
+      </div>
+
       {/* App Behavior */}
       <div className="p-4 rounded-2xl bg-surface-850 border border-surface-700 space-y-3">
-        <div className="text-sm font-medium text-white">Приложение</div>
+        <div className="text-sm font-medium text-white">Приложение и автозапуск</div>
+
+        <ToggleRow
+          label="Запускать вместе с Windows"
+          description="Добавляет задачу с правами администратора в Планировщик задач (запуск без окна UAC)"
+          checked={config.autoStart}
+          onChange={(v) => patch({ autoStart: v })}
+        />
+
+        {config.autoStart && (
+          <ToggleRow
+            label="Запускать свёрнутым в трей"
+            description="При автозапуске системы окно не появляется на экране — программа сразу работает в трее"
+            checked={config.startMinimized}
+            onChange={(v) => patch({ startMinimized: v })}
+          />
+        )}
 
         <ToggleRow
           label="Сворачивать в системный трей при закрытии"

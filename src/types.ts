@@ -20,9 +20,13 @@ export interface AppConfig {
   cloudflareMode: string;
   gameFilterEnabled: boolean;
   youtubeWsMode: string;
+  autoStart: boolean;
+  startMinimized: boolean;
   autoConnect: boolean;
   autoCheckUpdates: boolean;
   minimizeToTray: boolean;
+  fastReconnectEnabled: boolean;
+  warmStandbySecs: number;
   testUrl: string;
   installedZapretVersion: string | null;
   onboardingCompleted: boolean;
@@ -44,6 +48,8 @@ export interface StatusSnapshot {
   latencyMs: number | null;
   errorMessage: string | null;
   warpStatus: WarpStatus;
+  standbyStrategy: string | null;
+  standbyExpiresAtMs: number | null;
 }
 
 export interface LogEntry {
